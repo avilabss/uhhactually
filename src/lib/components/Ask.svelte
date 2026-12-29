@@ -60,11 +60,17 @@
 <form
 	method="POST"
 	action={resolve('/')}
-	{@attach enhance(async ({ formData }) => {
+	{@attach enhance(async ({ formData, cancel }) => {
 		asking = String(formData.get('claim'));
 		// Puts a phone's keyboard away, which would cover half of the show.
 		box.blur();
 		const done = await turn();
+		if (left) {
+			// Unsent yet, and they'd never see the link to it.
+			cancel();
+			done();
+			return;
+		}
 		return async ({ update }) => {
 			done();
 			// They went somewhere else meanwhile; don't pull them back.

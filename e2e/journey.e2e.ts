@@ -115,11 +115,19 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 		await route.continue();
 	});
 
+	let answers = 0;
+	page.on('response', (response) => void (response.url().endsWith('nerd') && answers++));
+	const settled = async (expected: number) => {
+		await expect.poll(() => answers).toBe(expected);
+		// For what the page does with the answer, or shouldn't do.
+		await page.waitForTimeout(500);
+	};
+
 	// Up and down again, faster than the first answer.
 	await page.goto(href);
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
-	await page.waitForLoadState('networkidle');
+	await settled(2);
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
 
@@ -137,8 +145,21 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.goto(href);
 	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
 	await page.getByRole('link', { name: 'uhhactually, home' }).click();
-	await page.waitForLoadState('networkidle');
+	await settled(4);
 	await expect(page).toHaveURL('/');
+
+	// Nor asks for a correction they'd never see.
+	const asked: string[] = [];
+	page.on('request', (request) => {
+		if (request.method() === 'POST') asked.push(new URL(request.url()).pathname);
+	});
+	await page.locator(`#wall a[href="${href}"]`).click();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await page.getByRole('textbox').fill('I’m five minutes away');
+	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.goBack();
+	await settled(5);
+	expect(asked).toEqual([href]);
 });
 
 test('a problem on someone’s page comes back with what was typed', async ({ page }) => {
