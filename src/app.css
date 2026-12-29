@@ -105,6 +105,29 @@ button:disabled {
 	color: #fff;
 }
 
+/* Two lines, for a button that shares its row with another. */
+.button.split {
+	align-content: center;
+	gap: 0.15rem;
+	padding-inline: 0.5rem;
+	font-size: 1.2rem;
+	line-height: 1.15;
+}
+
+.split small {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 1rem;
+	font-weight: 700;
+	font-variant-numeric: lining-nums tabular-nums;
+}
+
+.split small svg {
+	width: 30px;
+	height: 14px;
+}
+
 .link {
 	min-height: 44px;
 	padding: 0.5rem 0;

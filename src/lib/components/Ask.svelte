@@ -5,6 +5,7 @@
 	import { CLAIM_MAX, type Level, levels } from '#lib/levels.ts';
 	import { turn } from '#lib/turn.ts';
 	import { people, type Who } from '#lib/who.ts';
+	import Choice from './Choice.svelte';
 	import Consulting from './Consulting.svelte';
 	import Problem from './Problem.svelte';
 
@@ -86,15 +87,7 @@
 >
 	<svelte:element this={heading} class="question">
 		What did
-		<span class="who">
-			<!-- As wide as what's chosen; a select is as wide as its longest option. -->
-			<span aria-hidden="true">{people[who]}</span>
-			<select name="who" aria-label="Who said it" bind:value={who}>
-				{#each Object.entries(people) as [name, text] (name)}
-					<option value={name}>{text}</option>
-				{/each}
-			</select>
-		</span>
+		<Choice name="who" label="Who said it" options={people} bind:value={who} />
 		say this time?
 	</svelte:element>
 	<textarea
@@ -134,45 +127,6 @@
 	h3.question {
 		margin-top: 0;
 		font: 900 1.6rem/1.1 var(--serif);
-	}
-
-	.who {
-		position: relative;
-		display: inline-block;
-		border-bottom: 0.09em solid var(--mark);
-		color: var(--mark);
-		white-space: nowrap;
-	}
-
-	/* The arrow of a list that opens. */
-	.who > span::after {
-		content: '';
-		display: inline-block;
-		width: 0.32em;
-		height: 0.32em;
-		margin: 0 0.12em 0.16em 0.24em;
-		border: solid;
-		border-width: 0 0.09em 0.09em 0;
-		rotate: 45deg;
-	}
-
-	.who:has(:focus-visible) {
-		outline: 3px solid var(--on);
-		outline-offset: 2px;
-	}
-
-	select {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		opacity: 0;
-		cursor: pointer;
-		/* Below 16px iPhones zoom in on it. */
-		font-size: 1rem;
-	}
-
-	option {
-		color: var(--ink);
 	}
 
 	textarea {

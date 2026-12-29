@@ -1,8 +1,9 @@
 import { PGlite } from '@electric-sql/pglite';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { beforeEach, expect, test } from 'vitest';
+import type { Span } from '../spans.ts';
 import {
 	create,
 	find,
@@ -35,7 +36,9 @@ const make = () =>
 		owner: 'maker'
 	});
 
-const onWall = async (id: string) => (await wall(db)).entries.some((entry) => entry.id === id);
+const today = { span: 'today', from: 0 } as const;
+const onWall = async (id: string) =>
+	(await wall(db, today)).entries.some((entry) => entry.id === id);
 
 test('a correction reaches the wall only when its maker puts it there', async () => {
 	const id = await make();
@@ -54,7 +57,7 @@ test('a piece from a newer version of the site is replaced, not missing', async 
 	await db.execute(sql`update corrections set art = 'not hung yet' where id = ${id}`);
 
 	expect((await find(db, id)).art).toBe('mocking');
-	expect((await wall(db)).entries.find((entry) => entry.id === id)?.art).toBe('mocking');
+	expect((await wall(db, today)).entries.find((entry) => entry.id === id)?.art).toBe('mocking');
 });
 
 test('only its maker can delete a correction', async () => {
@@ -78,21 +81,38 @@ test('one visitor is one nerd, and can take it back', async () => {
 	expect(await nerdsOf(db, id, 'fan')).toEqual({ total: 0, mine: false });
 });
 
-test('today’s nerds beat an older pile', async () => {
-	const [old, fresh] = [await make(), await make()];
-	for (const id of [old, fresh]) await setPublished(db, id, 'maker', true);
-	for (const fan of ['a', 'b', 'c']) await setNerd(db, old, fan, true);
-	await db.update(schema.nerds).set({ at: sql`now() - interval '2 days'` });
-	await setNerd(db, fresh, 'a', true);
+test('the wall is ordered by the nerds of the time that was picked', async () => {
+	const [day, week, month, ever] = [await make(), await make(), await make(), await make()];
+	for (const id of [day, week, month, ever]) await setPublished(db, id, 'maker', true);
+	// The longer ago, the bigger the pile.
+	const piles = [
+		[day, 1, 0],
+		[week, 2, 3],
+		[month, 3, 20],
+		[ever, 4, 100]
+	] as const;
+	for (const [id, fans, daysAgo] of piles) {
+		for (let fan = 0; fan < fans; fan++) await setNerd(db, id, `fan ${fan}`, true);
+		await db
+			.update(schema.nerds)
+			.set({ at: sql`now() - ${daysAgo}::int * interval '1 day'` })
+			.where(eq(schema.nerds.correctionId, id));
+	}
 
-	expect((await wall(db)).entries.slice(0, 2).map((entry) => entry.id)).toEqual([fresh, old]);
+	const first = async (span: Span) => (await wall(db, { span, from: 0 })).entries[0].id;
+	expect(await first('today')).toBe(day);
+	expect(await first('week')).toBe(week);
+	expect(await first('month')).toBe(month);
+	expect(await first('ever')).toBe(ever);
+	// Nothing else got any today, so the favourites follow.
+	expect((await wall(db, today)).entries[1].id).toBe(ever);
 });
 
 test('the wall comes in pages, each correction once, until there are no more', async () => {
 	const seen: string[] = [];
 	let from: number | undefined = 0;
 	while (from !== undefined) {
-		const page = await wall(db, from);
+		const page = await wall(db, { span: 'today', from });
 		seen.push(...page.entries.map((entry) => entry.id));
 		from = page.next;
 	}
@@ -112,7 +132,7 @@ test('enough different people reporting takes a correction down', async () => {
 });
 
 test('reports can’t take down the corrections the site came with', async () => {
-	const [{ id }] = (await wall(db)).entries;
+	const [{ id }] = (await wall(db, today)).entries;
 	for (let i = 0; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);
 	expect(await find(db, id)).toBeDefined();
 });

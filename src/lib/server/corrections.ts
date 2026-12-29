@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { artIds, type ArtId } from '../art.ts';
+import { spans, type Span } from '../spans.ts';
 import type { Database } from './db/index.ts';
 import { corrections, nerds, reports } from './db/schema.ts';
 
@@ -82,12 +83,15 @@ export async function report(db: Database, id: string, reporter: string) {
 }
 
 /**
- * Most nerds in the last day first; a quiet day falls back to the all-time favourites. The order
- * moves while people read, so the next page can repeat one from the last.
+ * Most nerds in that time first; when it was quiet, the all-time favourites. The order moves while
+ * people read, so the next page can repeat one from the last.
  */
-export async function wall(db: Database, from = 0) {
+export async function wall(db: Database, { span, from }: { span: Span; from: number }) {
 	const total = count(nerds.visitor);
-	const today = sql`count(*) filter (where ${gt(nerds.at, sql`now() - interval '1 day'`)})`;
+	const { days } = spans[span];
+	const lately = days
+		? sql`count(*) filter (where ${gt(nerds.at, sql`now() - ${days}::int * interval '1 day'`)})`
+		: total;
 	const rows = await db
 		.select({
 			id: corrections.id,
@@ -101,11 +105,12 @@ export async function wall(db: Database, from = 0) {
 		.leftJoin(nerds, eq(nerds.correctionId, corrections.id))
 		.where(onWall)
 		.groupBy(corrections.id)
-		.orderBy(desc(today), desc(total), desc(corrections.publishedAt), corrections.id)
+		.orderBy(desc(lately), desc(total), desc(corrections.publishedAt), corrections.id)
 		.offset(from)
 		// One more than a page, to know whether there's another.
 		.limit(WALL_PAGE + 1);
 	return {
+		span,
 		entries: rows.slice(0, WALL_PAGE).map(hung),
 		next: rows.length > WALL_PAGE ? from + WALL_PAGE : undefined
 	};

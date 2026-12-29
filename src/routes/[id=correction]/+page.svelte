@@ -106,20 +106,22 @@
 		</div>
 		{#if !data.takenDown}
 			<div class="wide">
-				<button class="button nerd" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
-					<Glasses />
-					<span>{nerdy ? 'Glasses pushed up' : 'Push up glasses'}</span>
-					<span class="count">{total ? formatNerds(total) : 'Be the first nerd'}</span>
-				</button>
-				{#key cheers}
-					{#if cheers}
-						<span class="cheer" aria-hidden="true">
-							{#each { length: 7 }, index (index)}<i style:--index={index}>
-									<Glasses />
-								</i>{/each}
-						</span>
-					{/if}
-				{/key}
+				<div class="nerds">
+					<button class="button split" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
+						{nerdy ? 'Glasses are up' : 'Push up glasses'}
+						<small><Glasses />{total ? formatNerds(total) : 'Be the first'}</small>
+					</button>
+					{#key cheers}
+						{#if cheers}
+							<span class="cheer" aria-hidden="true">
+								{#each { length: 7 }, index (index)}<i style:--index={index}>
+										<Glasses />
+									</i>{/each}
+							</span>
+						{/if}
+					{/key}
+				</div>
+				<Story told={data} />
 			</div>
 		{/if}
 	</form>
@@ -133,7 +135,6 @@
 		{:else if data.mine}
 			<h2>Now make them see it.</h2>
 			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
-			<div class="story"><Story told={data} /></div>
 			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
 				<button class="button quiet" name="on" value={String(!data.published)}>
 					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
@@ -148,7 +149,6 @@
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
 			<Ask heading="h3" />
-			<div class="story"><Story told={data} /></div>
 		{/if}
 
 		<div class="small">
@@ -245,18 +245,19 @@
 		text-align: right;
 	}
 
+	/* The video goes below both. */
 	.wide {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.8rem;
+	}
+
+	.nerds {
 		position: relative;
 	}
 
-	.nerd {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
 	/* Once the joke has landed, a nudge to show that this can be pressed. */
-	.nerd[aria-pressed='false'] {
+	.nerds [aria-pressed='false'] {
 		animation: nudge 0.6s 4s;
 	}
 
@@ -269,20 +270,13 @@
 		}
 	}
 
-	.nerd > :global(svg) {
+	.nerds small :global(svg) {
 		transform: translateY(5px) rotate(8deg);
 		transition: transform 0.35s cubic-bezier(0.3, 1.9, 0.5, 1);
 	}
 
-	.nerd[aria-pressed='true'] > :global(svg) {
+	.nerds [aria-pressed='true'] :global(svg) {
 		transform: translateY(-3px);
-	}
-
-	.count {
-		margin-left: auto;
-		font-size: 1.05rem;
-		font-weight: 700;
-		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.cheer {
@@ -328,10 +322,6 @@
 
 	section h2 {
 		margin-bottom: 0.9rem;
-	}
-
-	.story {
-		margin-top: 0.8rem;
 	}
 
 	.publish {

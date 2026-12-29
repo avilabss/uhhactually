@@ -45,8 +45,39 @@
 		navigator.share({ files: [story!.file] }).catch(() => {});
 </script>
 
-{#if story}
-	<div class="story">
+<!-- Next to another button, so what comes out of it goes below, over the full width. -->
+{#snippet save(look: string)}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a file in memory, not a page -->
+	<a class={['button', look]} href={story!.url} download={story!.file.name}>
+		Save the {noun}
+		{#if look === 'split'}<small>It’s in the can</small>{/if}
+	</a>
+{/snippet}
+
+{#if !story}
+	<button
+		type="button"
+		class="button quiet split"
+		style:--done="{(progress ?? 0) * 100}%"
+		disabled={progress !== undefined}
+		onclick={make}
+	>
+		{progress === undefined ? 'Make it a story' : `Filming… ${Math.round(progress * 100)}%`}
+		<small>{progress === undefined ? 'and post it' : 'Quiet on set'}</small>
+	</button>
+	{#if failed}
+		<div class="below"><Problem problem="The camera jammed. Try again in a moment." /></div>
+	{/if}
+{:else}
+	{#if story.shares}
+		<button type="button" class="button split" onclick={share}>
+			Share the {noun}
+			<small>It’s in the can</small>
+		</button>
+	{:else}
+		{@render save('split')}
+	{/if}
+	<div class="below">
 		{#if noun === 'video'}
 			<!-- It has no sound, and the page above says the same. -->
 			<video src={story.url} autoplay muted loop playsinline controls aria-label="The video"
@@ -54,28 +85,13 @@
 		{:else}
 			<img src={story.url} alt="The claim and its correction, one above the other" />
 		{/if}
-		{#if story.shares}
-			<button class="button" onclick={share}>Share the {noun}</button>
-		{/if}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a file in memory, not a page -->
-		<a class={['button', { quiet: story.shares }]} href={story.url} download={story.file.name}>
-			Save the {noun}
-		</a>
+		{#if story.shares}{@render save('quiet')}{/if}
 	</div>
-{:else}
-	<button
-		class="button quiet"
-		style:--done="{(progress ?? 0) * 100}%"
-		disabled={progress !== undefined}
-		onclick={make}
-	>
-		{progress === undefined ? 'Make it a story' : `Filming… ${Math.round(progress * 100)}%`}
-	</button>
-	{#if failed}<Problem problem="The camera jammed. Try again in a moment." />{/if}
 {/if}
 
 <style>
-	.story {
+	.below {
+		grid-column: 1 / -1;
 		display: grid;
 		gap: 0.8rem;
 	}

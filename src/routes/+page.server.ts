@@ -5,10 +5,10 @@ import { whoNames } from '#lib/who.ts';
 import { ask } from '#lib/server/ask.ts';
 import { wall } from '#lib/server/corrections.ts';
 import { db } from '#lib/server/db/index.ts';
-import { startOf } from '#lib/server/start-of.ts';
+import { partOfWall } from '#lib/server/part-of-wall.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ url }) => ({ wall: await wall(db, startOf(url)) });
+export const load: PageServerLoad = async ({ url }) => ({ wall: await wall(db, partOfWall(url)) });
 
 const form = z.object({
 	claim: z

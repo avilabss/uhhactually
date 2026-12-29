@@ -22,9 +22,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await expect(friend.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
 
 	await friend.getByRole('button', { name: 'Push up glasses' }).click();
-	await expect(friend.getByRole('button', { name: 'Glasses pushed up' })).toContainText(
-		'1 millinerd'
-	);
+	await expect(friend.getByRole('button', { name: 'Glasses are up' })).toContainText('1 millinerd');
 
 	const card = await friend.locator('meta[property="og:image"]').getAttribute('content');
 	const picture = await friend.request.get(card!);
@@ -132,6 +130,63 @@ test('the wall grows as you scroll, and is still there when you come back', asyn
 	await expect(jokes.filter({ hasText: last! })).toBeInViewport();
 });
 
+test('the list of another time stays after a reload and on the way back', async ({ page }) => {
+	await page.goto('/');
+	const jokes = page.locator('#wall li');
+	const ids = await page
+		.locator('#wall a')
+		.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)));
+	const [old, recent] = [ids[6], ids[7]];
+	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
+	await database.connect();
+	await database.query('delete from nerds');
+	await database.query(
+		`insert into nerds (correction_id, visitor, at) values
+			($1, 'a', now() - interval '60 days'), ($1, 'b', now() - interval '60 days'),
+			($2, 'a', now() - interval '3 days')`,
+		[old, recent]
+	);
+	await database.end();
+	const first = (id: string) =>
+		expect(jokes.first().locator('a')).toHaveAttribute('href', `/${id}`);
+
+	await page.reload();
+	await first(old);
+	const since = page.getByLabel('Since when');
+	await since.selectOption('this week');
+	await first(recent);
+	await page.reload();
+	await first(recent);
+
+	await jokes.first().click();
+	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.goBack();
+	await first(recent);
+	await expect(since).toHaveValue('week');
+
+	// On its way when they change their mind, or leave.
+	await page.route('**/wall?*', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		await route.continue();
+	});
+	await since.selectOption('of all time');
+	await since.selectOption('this week');
+	await page.waitForTimeout(700);
+	await first(recent);
+	await expect(since).toHaveValue('week');
+	await since.selectOption('of all time');
+	await jokes.first().click();
+	await page.waitForTimeout(700);
+	await expect(page).toHaveURL(`/${recent}`);
+	await page.goto('/?top=week');
+
+	// Without a connection it keeps what it had, and says so.
+	await page.route('**/wall?*', (route) => route.abort());
+	await since.selectOption('of all time');
+	await expect(page.getByText('That list didn’t load')).toBeVisible();
+	await expect(since).toHaveValue('week');
+});
+
 test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
 	await page.goto('/');
 	const href = (await page.locator('#wall a').nth(1).getAttribute('href'))!;
@@ -151,7 +206,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	// Up and down again, faster than the first answer.
 	await page.goto(href);
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
-	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.getByRole('button', { name: 'Glasses are up' }).click();
 	await settled(2);
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
@@ -168,7 +223,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 
 	// And it doesn't call anyone back who has moved on.
 	await page.goto(href);
-	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.getByRole('button', { name: 'Glasses are up' }).click();
 	await page.getByRole('link', { name: 'uhhactually, home' }).click();
 	await settled(4);
 	await expect(page).toHaveURL('/');
