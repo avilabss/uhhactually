@@ -21,7 +21,8 @@ const form = z.object({
 				.max(CLAIM_MAX, `Uhh, actually, that’s a speech. Keep it under ${CLAIM_MAX} characters.`)
 		),
 	level: z.enum(levelNames),
-	who: z.enum(whoNames)
+	// Missing from a page that was open since before the site asked.
+	who: z.enum(whoNames).default('someone')
 });
 
 export const actions: Actions = {

@@ -66,6 +66,17 @@ test('a correction becomes a story', async ({ page }) => {
 	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
 });
 
+test('a browser that fails at making a video makes a picture', async ({ page }) => {
+	await page.addInitScript(() => {
+		VideoEncoder.prototype.encode = () => {
+			throw new Error('Not today');
+		};
+	});
+	await say(page, 'I’m five minutes away');
+	await page.getByRole('button', { name: 'Make it a story' }).click();
+	await expect(page.getByRole('link', { name: 'Save the picture' })).toBeVisible();
+});
+
 test('a correction that’s taken down goes, with its picture', async ({ page, browser }) => {
 	await say(page, 'I’m five minutes away');
 	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();

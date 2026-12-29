@@ -92,7 +92,10 @@
 			{#if isRare(data.expert)}
 				<p class="rare">Rare expert: 1 correction in {RARE_ODDS} gets one.</p>
 			{/if}
-			<p><strong>{data.expert}</strong><br />{art[data.art].credit}</p>
+			<p>
+				<strong>{data.expert}</strong><br />
+				<a href={art[data.art].source} rel="external">{art[data.art].credit}</a>
+			</p>
 			<table>
 				<tbody>
 					{#each reportCard(data.id) as [subject, mark] (subject)}

@@ -11,9 +11,9 @@
 	let story = $state<{ file: File; url: string; shares: boolean }>();
 	const noun = $derived(story?.file.type.startsWith('image/') ? 'picture' : 'video');
 
-	let left = false;
+	const leaving = new AbortController();
 	onDestroy(() => {
-		left = true;
+		leaving.abort();
 		if (story) URL.revokeObjectURL(story.url);
 	});
 
@@ -23,14 +23,14 @@
 		try {
 			// About as big as the rest of the page together, so only for who asks.
 			const { makeStory } = await import('#lib/story.ts');
-			const file = await makeStory(told, (part) => (progress = part));
-			if (left) return;
+			const file = await makeStory(told, (part) => (progress = part), leaving.signal);
 			story = {
 				file,
 				url: URL.createObjectURL(file),
 				shares: Boolean(navigator.canShare?.({ files: [file] }))
 			};
 		} catch (cause) {
+			if (leaving.signal.aborted) return;
 			console.error(cause);
 			failed = true;
 		}

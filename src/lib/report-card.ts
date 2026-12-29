@@ -3,6 +3,7 @@ export function reportCard(id: string) {
 	// The usual string hash; the shifts below only keep the marks from moving together.
 	let seed = 0;
 	for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+	// Out of fashion one day, but for now aura is lost by the hundred, up to thousands.
 	return [
 		['Technically true', `${91 + (seed % 9)}%`],
 		['Helpful', `${(seed >>> 4) % 5}%`],

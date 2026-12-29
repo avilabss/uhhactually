@@ -28,6 +28,8 @@ const BOTTOM = HEIGHT - 340;
 const INK = '#2b0f1b';
 const GOLD = '#ffc53d';
 const MOULDING = 32;
+/** Of the letter size, from one line to the next. */
+const LINE = 1.14;
 const QUALITY = new Quality('high');
 /** People read about four words a second; the claim first, then the joke. */
 const READING = 0.25;
@@ -62,7 +64,7 @@ function wrap(
 	return {
 		lines: trimmed,
 		size,
-		height: trimmed.length * size * 1.14,
+		height: trimmed.length * size * LINE,
 		width: Math.max(...trimmed.map((line) => ctx.measureText(line).width))
 	};
 }
@@ -70,7 +72,10 @@ function wrap(
 const between = (from: number, to: number, time: number) =>
 	Math.min(1, Math.max(0, (time - from) / (to - from)));
 
-/** The page's `swing`: a picture that was just hung, still finding its level. */
+/**
+ * The page's `swing`: a picture that was just hung, still finding its level. In degrees; by eye, it
+ * swings about three times and is still after two seconds.
+ */
 const swing = (time: number) => (time < 0 ? -7 : -7 * Math.exp(-2.6 * time) * Math.cos(8.5 * time));
 
 /** The page's `Specs`, on its 44 by 20 grid. */
@@ -97,7 +102,11 @@ async function loadImage(url: string) {
 	return image;
 }
 
-/** Works out where everything goes, and returns how long it takes and what draws one moment of it. */
+/**
+ * Works out where everything goes, and returns how long it takes in seconds and what draws one
+ * moment of it. `draw` can go to any moment, on a canvas of any size with the story's shape; `ratio`
+ * is the picture's height for its width.
+ */
 async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert, art: id }: Told) {
 	const css = getComputedStyle(document.documentElement);
 	const serif = `900 $ ${css.getPropertyValue('--serif')}`;
@@ -111,8 +120,9 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 	const piece: Piece = art[id];
 	const glasses = piece.eyes;
 
-	// Short jokes get a big picture, long ones the room they need. Tried from the top; the last fits
-	// 200 characters of claim and 50 words of joke.
+	// The size of the letters and of the picture, by eye: short jokes get a big picture, long ones the
+	// room they need. Tried from the top; the last fits 200 characters of claim and 200 of joke when
+	// each is as wide as a Japanese one.
 	let said!: Block, joke!: Block, height!: number, frame!: number;
 	for (const [size, side] of [
 		[78, 860],
@@ -120,7 +130,9 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		[70, 640],
 		[60, 620],
 		[50, 580],
-		[42, 540]
+		[42, 540],
+		[36, 460],
+		[30, 380]
 	]) {
 		frame = side;
 		said = wrap(ctx, claim, sans, Math.min(56, size), 800);
@@ -163,7 +175,7 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		ctx.fillStyle = INK;
 		ctx.font = sans.replace('$', `${said.size}px`);
 		said.lines.forEach((line, index) =>
-			ctx.fillText(line, WIDTH / 2, y + 25 + (index + 0.5) * said.size * 1.14)
+			ctx.fillText(line, WIDTH / 2, y + 25 + (index + 0.5) * said.size * LINE)
 		);
 		y += bubble.height + 40;
 
@@ -224,7 +236,7 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		let word = 0;
 		joke.lines.forEach((line, index) => {
 			// Revealed in the order they're read, each in its place on the finished line.
-			const middle = y + 30 + (index + 0.5) * joke.size * 1.14;
+			const middle = y + 30 + (index + 0.5) * joke.size * LINE;
 			const parts = line.split(' ');
 			const shown = parts.filter((_, part) => time >= jokeAt + wordDelay(word + part)).length;
 			word += parts.length;
@@ -250,12 +262,14 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 	return { duration, draw };
 }
 
-/** Undefined when the browser made an empty film. */
+/** `clip` is what moves in the frame; a painting has none. Undefined when the film came out empty. */
 async function film(
 	canvas: HTMLCanvasElement,
 	{ duration, draw }: Stage,
 	id: ArtId,
-	progress: Progress
+	clip: Blob | undefined,
+	progress: Progress,
+	signal: AbortSignal
 ) {
 	const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
 	let packets = 0;
@@ -265,33 +279,38 @@ async function film(
 		onEncodedPacket: () => packets++
 	});
 	output.addVideoTrack(source, { frameRate: FPS });
-	await output.start();
 
 	const frames = duration * FPS;
 	async function add(frame: number, picture: CanvasImageSource, ratio: number) {
+		signal.throwIfAborted();
 		draw(frame / FPS, picture, ratio);
 		await source.add(frame / FPS, 1 / FPS);
 		progress((frame + 1) / frames);
 	}
 
-	const piece: Piece = art[id];
-	if (piece.clip) {
-		const loop = await fetch(artUrl(id, '-story.mp4'));
-		if (!loop.ok) throw new Error(`No clip: ${loop.status}`);
-		using input = new Input({ formats: [MP4], source: new BlobSource(await loop.blob()) });
-		const track = (await input.getPrimaryVideoTrack())!;
-		const length = await track.computeDuration();
-		// Three: the one being drawn, and room for the decoder to work ahead.
-		const sink = new CanvasSink(track, { poolSize: 3 });
-		const times = Array.from({ length: frames }, (_, frame) => (frame / FPS) % length);
-		let frame = 0;
-		for await (const shot of sink.canvasesAtTimestamps(times)) await add(frame++, shot!.canvas, 1);
-	} else {
-		const image = await loadImage(artUrl(id, '.webp'));
-		for (let frame = 0; frame < frames; frame++)
-			await add(frame, image, image.height / image.width);
+	try {
+		await output.start();
+		if (clip) {
+			using input = new Input({ formats: [MP4], source: new BlobSource(clip) });
+			const track = (await input.getPrimaryVideoTrack())!;
+			const length = await track.computeDuration();
+			// Three: the one being drawn, and room for the decoder to work ahead.
+			const sink = new CanvasSink(track, { poolSize: 3 });
+			const times = Array.from({ length: frames }, (_, frame) => (frame / FPS) % length);
+			let frame = 0;
+			for await (const shot of sink.canvasesAtTimestamps(times))
+				await add(frame++, shot!.canvas, 1);
+		} else {
+			const image = await loadImage(artUrl(id, '.webp'));
+			for (let frame = 0; frame < frames; frame++)
+				await add(frame, image, image.height / image.width);
+		}
+		await output.finalize();
+	} catch (cause) {
+		// Phones have only a few encoders, and the next try needs one.
+		await output.cancel();
+		throw cause;
 	}
-	await output.finalize();
 	return packets ? output.target.buffer! : undefined;
 }
 
@@ -299,24 +318,40 @@ async function film(
  * Draws a correction as a film for a story, on the visitor's own device. Where the browser can't
  * make films (Firefox on Android), it's a picture.
  */
-export async function makeStory(told: Told, progress: Progress): Promise<File> {
+export async function makeStory(
+	told: Told,
+	progress: Progress,
+	signal: AbortSignal
+): Promise<File> {
+	const piece: Piece = art[told.art];
 	const canvas = document.createElement('canvas');
 	const ctx = canvas.getContext('2d', { alpha: false })!;
 	const scenes = await stage(ctx, told);
+	let clip: Blob | undefined;
+	if (piece.clip) {
+		const response = await fetch(artUrl(told.art, '-story.mp4'), { signal });
+		if (!response.ok) throw new Error(`No clip: ${response.status}`);
+		clip = await response.blob();
+	}
 
 	// Safari on iOS 16 says that it can make the full size, and then makes nothing. 720p works there.
 	for (const scale of [1, 2 / 3]) {
 		canvas.width = WIDTH * scale;
 		canvas.height = HEIGHT * scale;
 		const size = { width: canvas.width, height: canvas.height, quality: QUALITY };
-		const made =
-			(await canEncodeVideo('avc', size)) && (await film(canvas, scenes, told.art, progress));
-		if (made) return new File([made], 'uhhactually.mp4', { type: 'video/mp4' });
+		if (!(await canEncodeVideo('avc', size))) continue;
+		try {
+			const made = await film(canvas, scenes, told.art, clip, progress, signal);
+			if (made) return new File([made], 'uhhactually.mp4', { type: 'video/mp4' });
+		} catch (cause) {
+			signal.throwIfAborted();
+			// A browser can also promise a size and then fail at it. The next one may work.
+			console.error(cause);
+		}
 	}
 
 	canvas.width = WIDTH;
 	canvas.height = HEIGHT;
-	const piece: Piece = art[told.art];
 	const image = await loadImage(artUrl(told.art, piece.clip ? '-still.webp' : '.webp'));
 	scenes.draw(scenes.duration, image, image.height / image.width);
 	const blob = await new Promise<Blob>((resolve, reject) =>

@@ -39,4 +39,7 @@ export const expertNames = Object.keys(experts) as [Common, ...Common[]];
 export const rareNames = Object.keys(rareExperts) as [Rare, ...Rare[]];
 
 export const isRare = (expert: Expert): expert is Rare => expert in rareExperts;
-export const wallOf = (expert: Expert) => ({ ...experts, ...rareExperts })[expert].wall;
+
+const walls: Partial<Record<string, { wall: string }>> = { ...experts, ...rareExperts };
+/** After going back a version, a correction can be by an expert this one doesn't know. */
+export const wallOf = (expert: Expert) => (walls[expert] ?? experts['The Physicist']).wall;

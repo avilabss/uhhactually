@@ -552,6 +552,7 @@ export const artUrl = (
 	variant: '.webp' | '.avif' | '-still.webp' | '-thumb.webp' | '-thumb.avif' | '-story.mp4'
 ) => files[`./art/${id}${variant}`];
 
+/** An expert's own pieces only hang with them, so they come up for every mood. */
 export function pickArt(expert: Expert, fitting: readonly Mood[] = moods): ArtId {
 	const hangs = artIds.filter((id) => {
 		const piece: Piece = art[id];

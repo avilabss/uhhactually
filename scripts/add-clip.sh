@@ -16,12 +16,16 @@ run() { ffmpeg -nostdin -v error -y "$@"; }
 loop=$(mktemp --suffix=.mkv)
 trap 'rm -f "$loop"' EXIT
 
+# All the numbers for looks and quality below were set by eye, on faces: with less, eyes smear. A
+# loop comes to 30 to 400 kB.
+
 # Old prints have faded: stretch black and white back to full, evenly enough not to flicker.
 grade='hue=s=0,normalize=smoothing=40:independence=0,eq=contrast=1.06'
 [[ $look == dark ]] && grade+=',eq=gamma=1.6'
 [[ $look == colour ]] && grade='eq=contrast=1.08:saturation=1.15'
 
-# Forwards and then backwards, so it never jumps. 12 frames a second is plenty for old film.
+# Forwards and then backwards, so it never jumps. 12 frames a second is plenty for old film, and
+# 960 pixels more than any size below.
 run -ss "$start" -t "$seconds" -i "$film" -an -filter_complex "
 	crop=$size:$size:$x:$y,scale=960:960:flags=lanczos,fps=12,$grade,split[there][b];
 	[b]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[back];
