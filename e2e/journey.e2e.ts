@@ -98,6 +98,20 @@ test('when the AI is down, there’s an old favourite', async ({ page }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Uhh, actually');
 });
 
+test('a choice made while the page loads stays', async ({ page }) => {
+	let load = () => {};
+	const loading = new Promise<void>((resolve) => (load = resolve));
+	await page.route('**/*.js', async (route) => {
+		await loading;
+		await route.continue();
+	});
+	await page.goto('/', { waitUntil: 'commit' });
+	await page.getByText('Roast me').click();
+	load();
+	await page.waitForLoadState('networkidle');
+	await expect(page.getByRole('radio', { name: 'Roast me' })).toBeChecked();
+});
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 

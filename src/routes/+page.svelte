@@ -64,7 +64,13 @@
 					<legend>How mean?</legend>
 					{#each Object.entries(levels) as [level, label] (level)}
 						<label>
-							<input type="radio" name="level" value={level} checked={level === 'smug'} />{label}
+							<!-- Not `checked`: that would undo a choice made while the page was still loading. -->
+							<input
+								type="radio"
+								name="level"
+								value={level}
+								defaultChecked={level === 'smug'}
+							/>{label}
 						</label>
 					{/each}
 				</fieldset>
