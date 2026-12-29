@@ -27,6 +27,7 @@
 
 <style>
 	.frame {
+		--own-ratio: 4 / 5;
 		display: block;
 		padding: 13px;
 		background: linear-gradient(135deg, #f6dc8c, #a9771d 28%, #efcd6b 50%, #8a5c14 74%, #e6bf58);
@@ -40,15 +41,15 @@
 		display: block;
 		width: 100%;
 		height: auto;
-		aspect-ratio: var(--art-ratio, 4 / 5);
+		aspect-ratio: var(--art-ratio, var(--own-ratio));
 		object-fit: cover;
 		/* Faces are near the top of a portrait. */
 		object-position: 50% 12%;
 		box-shadow: 0 0 0 3px #4d300a;
 	}
 
-	.clip img {
-		aspect-ratio: 1;
+	.clip {
+		--own-ratio: 1;
 	}
 
 	.thumb {

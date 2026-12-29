@@ -143,8 +143,6 @@
 
 <style>
 	.piece {
-		/* On a phone the joke has to be on screen without scrolling. */
-		--art-ratio: 1;
 		display: grid;
 		gap: 1.2rem;
 	}
@@ -280,9 +278,15 @@
 		margin-top: 0.9rem;
 	}
 
+	/* On a phone, five lines of joke have to fit on the screen without scrolling. */
+	@media (width < 44rem) {
+		.piece {
+			--art-ratio: 5 / 4;
+		}
+	}
+
 	@media (min-width: 44rem) {
 		.piece {
-			--art-ratio: 4 / 5;
 			grid-template-columns: 18rem 1fr;
 			gap: 1.4rem 2.2rem;
 			align-items: start;

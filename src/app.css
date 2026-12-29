@@ -17,6 +17,10 @@
 	box-sizing: border-box;
 }
 
+html {
+	background: var(--pink);
+}
+
 body {
 	margin: 0;
 	font: 500 1.125rem/1.4 var(--sans);

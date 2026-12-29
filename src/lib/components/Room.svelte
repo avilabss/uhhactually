@@ -5,6 +5,11 @@
 
 	/** One room of the gallery. Without a wall of its own it's the pink entrance hall. */
 	let { wall, children }: { wall?: string; children: Snippet } = $props();
+
+	// iPhones show the page's own background behind the status bar and the address bar.
+	$effect(() => {
+		document.documentElement.style.background = wall ?? '';
+	});
 </script>
 
 <svelte:head>
