@@ -208,7 +208,7 @@ test('the list of another time stays after a reload and on the way back', async 
 	const jokes = page.locator('#wall li');
 	const ids = await page
 		.locator('#wall a')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)));
+		.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname.slice(1)));
 	// Not the first ones, or they'd be first without anybody's nerds.
 	const [old, recent] = [ids[6], ids[7]];
 	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
@@ -220,7 +220,6 @@ test('the list of another time stays after a reload and on the way back', async 
 			($2, 'a', now() - interval '3 days')`,
 		[old, recent]
 	);
-	await database.end();
 	const first = (id: string) =>
 		expect(jokes.first().locator('a')).toHaveAttribute('href', `/${id}`);
 
@@ -245,6 +244,15 @@ test('the list of another time stays after a reload and on the way back', async 
 	await first(recent);
 	await expect(jokes.first()).toContainText('2 nerds');
 	await expect(since).toHaveText('this week');
+
+	// A list that's loaded after that knows better.
+	await database.query(`insert into nerds (correction_id, visitor) values ($1, 'c')`, [recent]);
+	await database.end();
+	await pick('this month');
+	await expect(jokes.first()).toContainText('3 nerds');
+	await pick('this week');
+	await expect(since).toHaveText('this week');
+	await first(recent);
 
 	// On its way when they change their mind, or leave. The waits are for what shouldn't happen, and
 	// longer than the answer takes.
@@ -272,7 +280,11 @@ test('the list of another time stays after a reload and on the way back', async 
 
 test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
 	await page.goto('/');
-	const href = (await page.locator('#wall a').nth(1).getAttribute('href'))!;
+	// Not the attribute, which is another one before the page's script is there.
+	const href = await page
+		.locator('#wall a')
+		.nth(1)
+		.evaluate((link: HTMLAnchorElement) => link.pathname);
 	await page.route('**/*nerd', async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 700));
 		await route.continue();

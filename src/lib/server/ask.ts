@@ -10,6 +10,7 @@ import { type ChatVerdict, correct, correctChat, type Verdict } from './correcto
 import { anyFromWall, create } from './corrections.ts';
 import { db } from './db/index.ts';
 import { admit, PER_ADDRESS } from './limits.ts';
+import { mask } from './mask.ts';
 import { cleanPicture } from './picture.ts';
 import { address, visitor } from './visitor.ts';
 import { whereabouts } from './whereabouts.ts';
@@ -75,13 +76,12 @@ export async function ask(
 	}
 
 	const { kind, correction, mood, otherMood } = verdict;
-	// Two bars in a row were one name.
 	const chat: Line[] | undefined =
 		'chat' in verdict
 			? verdict.chat
 					.map(({ mine, text }) => ({
 						mine,
-						text: clip(text.trim().replace(/█+( █+)+/g, '███'), CLAIM_MAX)
+						text: clip(mask(text.trim()), CLAIM_MAX)
 					}))
 					.filter(({ text }) => text)
 			: undefined;

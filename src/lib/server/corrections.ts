@@ -14,6 +14,9 @@ const visible = isNull(corrections.hiddenAt);
 const onWall = and(visible, isNotNull(corrections.publishedAt))!;
 const expired = and(not(onWall), lt(corrections.expiresAt, sql`now()`))!;
 
+/** Its time starts when it leaves the wall. One that wasn't there keeps the date its page promised. */
+const expiresOffWall = sql`case when ${corrections.publishedAt} is null then ${corrections.expiresAt} else ${IN_90_DAYS} end`;
+
 export async function create(
 	db: Database,
 	values: Pick<
@@ -70,7 +73,7 @@ export async function setNerd(db: Database, id: string, visitor: string, on: boo
 export async function setPublished(db: Database, id: string, owner: string, on: boolean) {
 	await db
 		.update(corrections)
-		.set(on ? { publishedAt: new Date() } : { publishedAt: null, expiresAt: IN_90_DAYS })
+		.set(on ? { publishedAt: new Date() } : { publishedAt: null, expiresAt: expiresOffWall })
 		.where(and(eq(corrections.id, id), eq(corrections.owner, owner), not(expired)));
 }
 
@@ -88,7 +91,7 @@ export async function report(db: Database, id: string, reporter: string) {
 	// The ones the site came with have no owner and were read before they went in.
 	await db
 		.update(corrections)
-		.set({ hiddenAt: new Date(), expiresAt: IN_90_DAYS })
+		.set({ hiddenAt: new Date(), expiresAt: expiresOffWall })
 		.where(and(eq(corrections.id, id), isNotNull(corrections.owner), visible));
 }
 

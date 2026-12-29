@@ -33,6 +33,13 @@
 	let stuck = $state(false);
 	let opened = $state<string>();
 
+	/** Newer than what the visitor saw. An answer that's still on its way to them is set after this. */
+	function fresh(page: WallPage) {
+		for (const { id } of page.entries) seenNerds.delete(id);
+	}
+	// On the way back `first` gives way to the list as it was.
+	if (navigating.type !== 'popstate') untrack(() => fresh(first));
+
 	// Going back finds the list as it was, and the place in it. SvelteKit scrolls before the list has
 	// grown again, and restores on a reload too, when people want to see what's new.
 	snapshot({
@@ -76,6 +83,7 @@
 		if (loading || next === undefined) return;
 		const page = await load(span, next);
 		if (!page) return;
+		fresh(page);
 		const known = new Set(entries.map((entry) => entry.id));
 		entries.push(...page.entries.filter((entry) => !known.has(entry.id)));
 		next = page.next;
@@ -85,6 +93,7 @@
 	async function change(to: Span) {
 		const page = await load(to, 0);
 		if (page) {
+			fresh(page);
 			({ span, entries, next } = page);
 			pages = 0;
 			// For a reload, and for sending someone this list.

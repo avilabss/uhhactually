@@ -20,6 +20,9 @@ const cards = import.meta.glob<string>('#lib/server/cards/*.jpg', {
 const bytes = (url: string) => read(url).arrayBuffer();
 const box = (style: object, children: unknown) => ({ type: 'div', props: { style, children } });
 
+/** In characters. A longer claim needs five lines at the big size and crowds the punchline. */
+const SHORT = 90;
+
 /** The card's fonts have no black bar for what the AI blacked out. */
 const blank = (text: string) => text.replace(/█+/g, '____');
 
@@ -33,7 +36,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	const { chat } = correction;
 	const claim = blank(correction.claim);
 	// What it answers to, if there's room for that.
-	const before = claim.length > 90 ? undefined : chat?.at(-2);
+	const before = claim.length > SHORT ? undefined : chat?.at(-2);
 
 	const png = new ImageResponse(
 		box(
@@ -77,15 +80,14 @@ export const GET: RequestHandler = async ({ params }) => {
 											marginBottom: 20,
 											opacity: 0.8
 										},
-										clip(blank(before.text), 90)
+										clip(blank(before.text), SHORT)
 									)
 								]
 							: []),
 						box(
 							{
 								fontFamily: 'Alegreya Sans',
-								// Above 90 characters the bigger size needs five lines and crowds the punchline.
-								fontSize: claim.length > 90 ? 38 : 50,
+								fontSize: claim.length > SHORT ? 38 : 50,
 								lineHeight: 1.2
 							},
 							`“${claim}”`

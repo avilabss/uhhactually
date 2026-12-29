@@ -122,6 +122,14 @@ test('one that reports took off the wall goes 90 days later', async () => {
 	expect(left.map(({ id }) => id)).not.toContain(id);
 });
 
+test('neither reports nor its maker give a link-only one more time', async () => {
+	const id = await make();
+	const { expiresAt } = await find(db, id, 'maker');
+	await setPublished(db, id, 'maker', false);
+	for (const reporter of ['a', 'b', 'c']) await report(db, id, reporter);
+	expect(await find(db, id, 'maker')).toMatchObject({ hiddenAt: expect.any(Date), expiresAt });
+});
+
 test('one visitor is one nerd, and can take it back', async () => {
 	const id = await make();
 	await setNerd(db, id, 'fan', true);
