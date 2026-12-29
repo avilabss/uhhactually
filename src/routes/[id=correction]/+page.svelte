@@ -30,6 +30,7 @@
 	const nerdy = $derived(tapped ?? data.nerds.mine);
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
 	const url = $derived(`${page.url.origin}/${data.id}`);
+	const sending = $derived(copied ? 'Link copied' : 'Send the link');
 	const title = $derived(`You’ve been corrected by ${data.expert}`);
 
 	async function send() {
@@ -106,6 +107,7 @@
 		</div>
 		{#if !data.takenDown}
 			<div class="wide">
+				<Story told={data} />
 				<div class="nerds">
 					<button class="button split" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
 						{nerdy ? 'Glasses are up' : 'Push up glasses'}
@@ -121,7 +123,9 @@
 						{/if}
 					{/key}
 				</div>
-				<Story told={data} />
+				{#if !data.mine}
+					<button type="button" class="button quiet send" onclick={send}>{sending}</button>
+				{/if}
 			</div>
 		{/if}
 	</form>
@@ -134,7 +138,7 @@
 			<p>Only you can still open it, to delete it.</p>
 		{:else if data.mine}
 			<h2>Now make them see it.</h2>
-			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
+			<button class="button" onclick={send}>{sending}</button>
 			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
 				<button class="button quiet" name="on" value={String(!data.published)}>
 					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
@@ -254,6 +258,11 @@
 
 	.nerds {
 		position: relative;
+		grid-area: 1 / 2;
+	}
+
+	.send {
+		grid-column: 1 / -1;
 	}
 
 	/* Once the joke has landed, a nudge to show that this can be pressed. */
