@@ -84,8 +84,11 @@
 		const page = await load(span, next);
 		if (!page) return;
 		fresh(page);
-		const known = new Set(entries.map((entry) => entry.id));
-		entries.push(...page.entries.filter((entry) => !known.has(entry.id)));
+		for (const entry of page.entries) {
+			const known = entries.find(({ id }) => id === entry.id);
+			if (known) known.nerds = entry.nerds;
+			else entries.push(entry);
+		}
 		next = page.next;
 		pages++;
 	}
