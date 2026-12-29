@@ -6,6 +6,7 @@ import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@vercel/og';
 import sharp from 'sharp';
 import { wallOf } from '#lib/experts.ts';
+import { clip } from '#lib/server/clip.ts';
 import { find } from '#lib/server/corrections.ts';
 import { db } from '#lib/server/db/index.ts';
 import type { RequestHandler } from './$types';
@@ -19,6 +20,9 @@ const cards = import.meta.glob<string>('#lib/server/cards/*.jpg', {
 const bytes = (url: string) => read(url).arrayBuffer();
 const box = (style: object, children: unknown) => ({ type: 'div', props: { style, children } });
 
+/** The card's fonts have no black bar for what the AI blacked out. */
+const blank = (text: string) => text.replace(/█+/g, '____');
+
 /** The picture chat apps show with a link. It stops before the correction: that's behind the tap. */
 export const GET: RequestHandler = async ({ params }) => {
 	const correction = await find(db, params.id);
@@ -26,7 +30,10 @@ export const GET: RequestHandler = async ({ params }) => {
 
 	const card = Object.entries(cards).find(([path]) => path.endsWith(`/${correction.art}.jpg`));
 	const art = Buffer.from(await bytes(card![1])).toString('base64');
-	const { claim } = correction;
+	const { chat } = correction;
+	const claim = blank(correction.claim);
+	// What it answers to, if there's room for that.
+	const before = claim.length > 90 ? undefined : chat?.at(-2);
 
 	const png = new ImageResponse(
 		box(
@@ -60,6 +67,20 @@ export const GET: RequestHandler = async ({ params }) => {
 						padding: 60
 					},
 					[
+						...(before
+							? [
+									box(
+										{
+											fontFamily: 'Alegreya Sans',
+											fontSize: 34,
+											lineHeight: 1.2,
+											marginBottom: 20,
+											opacity: 0.8
+										},
+										clip(blank(before.text), 90)
+									)
+								]
+							: []),
 						box(
 							{
 								fontFamily: 'Alegreya Sans',

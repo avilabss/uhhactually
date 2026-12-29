@@ -65,6 +65,35 @@ test('a correction becomes a story', async ({ page }) => {
 	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
 });
 
+test('a screenshot of a chat', async ({ page }) => {
+	await page.goto('/');
+	const add = page.getByLabel('Add a screenshot of the chat');
+	await add.setInputFiles({
+		name: 'notes.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from('not a picture')
+	});
+	await expect(page.getByText('That picture won’t open')).toBeVisible();
+
+	// Any picture will do for the stand-in; as large as a phone's, so it has to shrink.
+	const picture = await page.screenshot({ type: 'png' });
+	await add.setInputFiles({ name: 'chat.png', mimeType: 'image/png', buffer: picture });
+	await expect(page.getByAltText('Your screenshot')).toBeVisible();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('minutes are not a distance');
+	const bubbles = page.locator('.chat .bubble');
+	await expect(bubbles).toHaveCount(4);
+	await expect(bubbles.nth(2).getByLabel('(hidden)')).toBeVisible();
+	await expect(bubbles.last()).toHaveText('I’m five minutes away');
+	await page.getByRole('button', { name: 'Put it on the home page' }).click();
+	await expect(page.getByRole('button', { name: 'Take it off the home page' })).toBeVisible();
+	const card = await page.locator('meta[property="og:image"]').getAttribute('content');
+	expect((await page.request.get(card!)).headers()['content-type']).toBe('image/jpeg');
+	await page.getByRole('button', { name: 'Delete it' }).click();
+	await expect(page).toHaveURL('/');
+});
+
 test('a browser that fails at making a video makes a picture', async ({ page }) => {
 	await page.addInitScript(() => {
 		VideoEncoder.prototype.encode = () => {

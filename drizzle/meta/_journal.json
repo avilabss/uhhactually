@@ -36,6 +36,13 @@
       "when": 1798566121176,
       "tag": "0004_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798566283166,
+      "tag": "0005_chat",
+      "breakpoints": true
     }
   ]
 }

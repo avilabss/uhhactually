@@ -6,6 +6,7 @@
 	import { art } from '#lib/art.ts';
 	import Artwork from '#lib/components/Artwork.svelte';
 	import Ask from '#lib/components/Ask.svelte';
+	import Chat from '#lib/components/Chat.svelte';
 	import Glasses from '#lib/components/Glasses.svelte';
 	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
@@ -83,7 +84,11 @@
 			};
 		})}
 	>
-		<p class="bubble claim">{data.claim}</p>
+		{#if data.chat}
+			<div class="chat"><Chat lines={data.chat} /></div>
+		{:else}
+			<p class="bubble claim">{data.claim}</p>
+		{/if}
 		<!-- The glasses are on the painting, so that's where people will tap. The button below does
 		     the same for the keyboard and for screen readers. -->
 		<button
@@ -184,6 +189,13 @@
 	.piece {
 		display: grid;
 		gap: 1.2rem;
+	}
+
+	.chat {
+		display: grid;
+		/* As wide as a phone, or an answer ends up far from its question. */
+		max-width: 28rem;
+		gap: 0.4rem;
 	}
 
 	.claim {
@@ -372,6 +384,7 @@
 		}
 
 		.claim,
+		.chat,
 		.wide {
 			grid-column: 1 / -1;
 		}

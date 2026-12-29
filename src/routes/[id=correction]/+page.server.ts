@@ -18,6 +18,7 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 	return {
 		id: correction.id,
 		claim: correction.claim,
+		chat: correction.chat ?? undefined,
 		correction: correction.correction,
 		expert: correction.expert,
 		art: correction.art,

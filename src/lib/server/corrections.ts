@@ -18,7 +18,7 @@ export async function create(
 	db: Database,
 	values: Pick<
 		typeof corrections.$inferInsert,
-		'claim' | 'expert' | 'correction' | 'art' | 'owner'
+		'claim' | 'chat' | 'expert' | 'correction' | 'art' | 'owner'
 	>
 ) {
 	// Whoever makes a new one clears out the old ones, so there's no schedule to look after.
@@ -106,6 +106,7 @@ export async function wall(db: Database, { span, from }: { span: Span; from: num
 		.select({
 			id: corrections.id,
 			claim: corrections.claim,
+			chat: corrections.chat,
 			correction: corrections.correction,
 			expert: corrections.expert,
 			art: corrections.art,

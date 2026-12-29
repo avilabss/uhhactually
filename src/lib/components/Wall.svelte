@@ -9,6 +9,7 @@
 	import type { WallPage } from '#lib/server/corrections.ts';
 	import { type Span, spans } from '#lib/spans.ts';
 	import Artwork from './Artwork.svelte';
+	import Chat from './Chat.svelte';
 	import Choice from './Choice.svelte';
 	import Glasses from './Glasses.svelte';
 	import Problem from './Problem.svelte';
@@ -136,7 +137,12 @@
 					onclick={() => (opened = entry.id)}
 				>
 					<span class="art"><Artwork id={entry.art} thumb travels={opened === entry.id} /></span>
-					<span class="bubble">{entry.claim}</span>
+					{#if entry.chat}
+						<!-- With the message before it, or an “ok” says nothing. -->
+						<span class="chat"><Chat lines={entry.chat.slice(-2)} small /></span>
+					{:else}
+						<span class="bubble">{entry.claim}</span>
+					{/if}
 					<span class="joke">{entry.correction}</span>
 					<span class="by">
 						{entry.expert}
@@ -220,6 +226,11 @@
 
 	li a:hover .art {
 		rotate: -3deg;
+	}
+
+	.chat {
+		display: grid;
+		gap: 0.3rem;
 	}
 
 	.bubble {

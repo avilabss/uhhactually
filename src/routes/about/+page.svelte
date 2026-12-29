@@ -32,6 +32,11 @@
 				It goes to Anthropic, through Vercel, to be corrected. So do who you say said it, the
 				country you seem to be in and the time there, so that the jokes fit. We don’t keep those.
 			</li>
+			<li>
+				A screenshot of a chat goes the same way, and we never keep it. We keep the few messages
+				that are shown with the joke. The AI is told to black out names, numbers and addresses in
+				them, but it can miss one: look before you send it on.
+			</li>
 			<li>A correction gets a link that can’t be guessed. Whoever has the link can see it.</li>
 			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
 			<li>If it isn’t on the home page, it’s deleted after 90 days.</li>

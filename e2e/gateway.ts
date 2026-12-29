@@ -23,8 +23,16 @@ createServer((request, response) => {
 			response.statusCode = 400;
 			return response.end('{"error":{"message":"No.","type":"invalid_request_error"}}');
 		}
+		// A picture is always this chat.
+		const chat = prompt.includes('image/jpeg') && [
+			{ mine: true, text: 'Where are you? The film starts at 8' },
+			{ mine: false, text: 'Leaving now' },
+			{ mine: true, text: 'You told ███ that at 7' },
+			{ mine: false, text: 'I’m five minutes away' }
+		];
 		const { kind, correction } = answers.find(({ when }) => prompt.includes(when))!;
 		const text = JSON.stringify({
+			...(chat && { chat }),
 			kind,
 			expert: 'The Physicist',
 			correction,

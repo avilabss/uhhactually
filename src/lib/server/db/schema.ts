@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { bigserial, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigserial, index, jsonb, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import type { ArtId } from '../../art.ts';
+import type { Line } from '../../chat.ts';
 import type { Expert } from '../../experts.ts';
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -14,6 +15,8 @@ export const corrections = pgTable(
 	{
 		id: text().primaryKey(),
 		claim: text().notNull(),
+		/** From a screenshot: what led up to the claim, with the claim as its last line. */
+		chat: jsonb().$type<Line[]>(),
 		expert: text().$type<Expert>().notNull(),
 		correction: text().notNull(),
 		art: text().$type<ArtId>().notNull(),

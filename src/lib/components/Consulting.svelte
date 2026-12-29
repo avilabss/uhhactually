@@ -4,7 +4,7 @@
 	import Artwork from './Artwork.svelte';
 
 	/** Fills the seconds an answer takes: the experts pass by, each busy in their own way. */
-	let { claim }: { claim: string } = $props();
+	let { claim, picture }: { claim?: string; picture?: string } = $props();
 
 	const queue = expertNames
 		.map((name) => ({ name, art: pickArt(name), order: Math.random() }))
@@ -24,7 +24,11 @@
 <div class="cover" style:--wall={wallOf(expert.name)}>
 	<p class="hidden" role="status">Consulting an expert…</p>
 	<div class="stage" aria-hidden="true">
-		<p class="bubble">{claim}</p>
+		{#if picture}
+			<img src={picture} alt="" />
+		{:else}
+			<p class="bubble">{claim}</p>
+		{/if}
 		{#key turn}
 			<div class="art"><Artwork id={expert.art} glasses="up" travels /></div>
 			<p class="busy"><strong>{expert.name}</strong> {experts[expert.name].busy}…</p>
@@ -62,6 +66,14 @@
 		gap: 1.5rem;
 		padding: 1.25rem;
 		text-align: center;
+	}
+
+	img {
+		max-width: 60%;
+		height: 22dvh;
+		border-radius: 12px;
+		object-fit: cover;
+		object-position: bottom;
 	}
 
 	.art {
