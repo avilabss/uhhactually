@@ -50,7 +50,13 @@
 		font-size: 1.05rem;
 	}
 
+	/* In a list, one long message shouldn't push the joke off the screen. */
 	.small.before {
+		display: -webkit-box;
+		overflow: hidden;
 		font-size: 0.95rem;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 </style>
