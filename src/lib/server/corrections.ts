@@ -11,8 +11,8 @@ export const REPORTS_TO_HIDE = 3;
 const WALL_PAGE = 8;
 
 const visible = isNull(corrections.hiddenAt);
-const expired = and(isNull(corrections.publishedAt), lt(corrections.expiresAt, sql`now()`))!;
-const onWall = and(visible, isNotNull(corrections.publishedAt));
+const onWall = and(visible, isNotNull(corrections.publishedAt))!;
+const expired = and(not(onWall), lt(corrections.expiresAt, sql`now()`))!;
 
 export async function create(
 	db: Database,
@@ -71,7 +71,7 @@ export async function setPublished(db: Database, id: string, owner: string, on: 
 	await db
 		.update(corrections)
 		.set(on ? { publishedAt: new Date() } : { publishedAt: null, expiresAt: IN_90_DAYS })
-		.where(and(eq(corrections.id, id), eq(corrections.owner, owner)));
+		.where(and(eq(corrections.id, id), eq(corrections.owner, owner), not(expired)));
 }
 
 export async function remove(db: Database, id: string, owner: string) {
@@ -88,7 +88,7 @@ export async function report(db: Database, id: string, reporter: string) {
 	// The ones the site came with have no owner and were read before they went in.
 	await db
 		.update(corrections)
-		.set({ hiddenAt: new Date() })
+		.set({ hiddenAt: new Date(), expiresAt: IN_90_DAYS })
 		.where(and(eq(corrections.id, id), isNotNull(corrections.owner), visible));
 }
 

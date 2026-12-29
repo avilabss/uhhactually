@@ -10,6 +10,7 @@ import { type ChatVerdict, correct, correctChat, type Verdict } from './correcto
 import { anyFromWall, create } from './corrections.ts';
 import { db } from './db/index.ts';
 import { admit, PER_ADDRESS } from './limits.ts';
+import { cleanPicture } from './picture.ts';
 import { address, visitor } from './visitor.ts';
 import { whereabouts } from './whereabouts.ts';
 
@@ -19,7 +20,7 @@ import { whereabouts } from './whereabouts.ts';
  */
 export async function ask(
 	event: RequestEvent,
-	said: { claim: string } | { picture: Uint8Array },
+	said: { claim: string } | { screenshot: File },
 	level: Level,
 	who: Who
 ) {
@@ -41,6 +42,15 @@ export async function ask(
 			favourite: await anyFromWall(db)
 		});
 
+	// After the limits, since it takes the server some work.
+	const picture = 'screenshot' in said ? await cleanPicture(said.screenshot) : undefined;
+	if ('screenshot' in said && !picture)
+		return fail(400, {
+			level,
+			who,
+			problem: 'That picture didn’t arrive in one piece. Try again.'
+		});
+
 	const as =
 		Math.random() * RARE_ODDS < 1
 			? rareNames[Math.floor(Math.random() * rareNames.length)]
@@ -51,7 +61,7 @@ export async function ask(
 		verdict =
 			'claim' in said
 				? await correct({ claim: said.claim, ...question })
-				: await correctChat(question, said.picture);
+				: await correctChat(question, picture!);
 	} catch (cause) {
 		// Only the message: the error's fields hold what the visitor wrote, and we promise not to keep it.
 		console.error(`No correction from the AI: ${cause}`);

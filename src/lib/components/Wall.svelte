@@ -41,7 +41,6 @@
 		restore: async (saved) => {
 			if (navigating.type !== 'popstate') return;
 			({ span, entries, next, pages } = saved);
-			for (const entry of entries) entry.nerds = seenNerds.get(entry.id) ?? entry.nerds;
 			picked = span;
 			await tick();
 			scrollTo(0, saved.scroll);
@@ -130,6 +129,7 @@
 	{#if stuck}<Problem problem="That list didn’t load. Try again in a moment." />{/if}
 	<ol class={{ old: picked !== span }}>
 		{#each entries as entry (entry.id)}
+			{const nerds = $derived(seenNerds.get(entry.id) ?? entry.nerds)}
 			<li>
 				<a
 					href={resolve('/[id=correction]', { id: entry.id })}
@@ -146,7 +146,7 @@
 					<span class="joke">{entry.correction}</span>
 					<span class="by">
 						{entry.expert}
-						{#if entry.nerds}<span class="nerds"><Glasses />{formatNerds(entry.nerds)}</span>{/if}
+						{#if nerds}<span class="nerds"><Glasses />{formatNerds(nerds)}</span>{/if}
 					</span>
 				</a>
 			</li>

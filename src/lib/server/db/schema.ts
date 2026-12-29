@@ -25,7 +25,7 @@ export const corrections = pgTable(
 		createdAt: time('created_at').notNull().defaultNow(),
 		/** On the home page since; null while only people with the link can see it. */
 		publishedAt: time('published_at'),
-		/** When it goes, unless it's on the home page then. */
+		/** When it goes, unless it's on the home page then. Set again whenever it leaves that. */
 		expiresAt: time('expires_at').notNull().default(IN_90_DAYS),
 		/** Taken down after reports. */
 		hiddenAt: time('hidden_at')

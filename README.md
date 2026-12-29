@@ -34,9 +34,9 @@ The settings are in `.env.example`. On Vercel the AI Gateway needs no key. Give 
 
 ## Taking something down
 
-Three reports from different addresses hide a correction. To hide one yourself, or bring one back:
+Three reports from different addresses hide a correction. It's deleted 90 days later, unless it's brought back. To hide one yourself, or bring one back:
 
 ```sql
-update corrections set hidden_at = now() where id = '...';
+update corrections set hidden_at = now(), expires_at = now() + interval '90 days' where id = '...';
 update corrections set hidden_at = null where id = '...';
 ```

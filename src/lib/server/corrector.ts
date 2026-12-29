@@ -68,6 +68,8 @@ const hurry = `Use absolutely minimal thinking, however long or hard the request
 
 const chatInstructions = `This time there is no "claim" in the input. There's a screenshot of a chat, or of a post or its comments, and you find the claim in it: the line that most deserves a correction. It's usually near the end, and by whoever "who" says; for "me", by the one who took the screenshot.
 
+Read the whole chat before you look for a line. When any message in it, by anyone, shows real grief, fear, illness or distress, kind is "sincere" and chat is empty, however funny another line is. The same goes for "refused" and what it's for. Being dramatic about something small is neither.
+
 chat holds the messages that lead up to that line, in order, and ends with that line. At most ${CHAT_LINES}, and fewer when the joke doesn't need them. The last one is the claim; use the others to make the joke fit what was going on.
 - mine is true for messages by the one who took the screenshot: on the right, and usually in colour. When everyone is on the left, as in a post, it's false for all.
 - Copy the words exactly, with their mistakes and emoji. Shorten a long message to the part that matters, with "…". Leave out times, ticks, reactions, dates and buttons. Never add a message that isn't there.
@@ -130,7 +132,7 @@ export async function correctChat(question: Question, picture: Uint8Array): Prom
 			}
 		],
 		output: Output.object({ schema: chatVerdict }),
-		// The messages come on top of what a claim takes.
+		// A claim's 1,000, and 800 for five long messages. Our tests took 370 at most.
 		maxOutputTokens: 1800,
 		abortSignal: patience()
 	});

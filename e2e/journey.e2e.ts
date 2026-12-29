@@ -94,6 +94,49 @@ test('a screenshot of a chat', async ({ page }) => {
 	await expect(page).toHaveURL('/');
 });
 
+test('only the screenshot picked last can be sent', async ({ page }) => {
+	// The larger the picture, the longer it takes to open.
+	await page.addInitScript(() => {
+		const open = window.createImageBitmap;
+		window.createImageBitmap = async (file: ImageBitmapSource) => {
+			const image = await open(file);
+			await new Promise((resolve) => setTimeout(resolve, image.width));
+			return image;
+		};
+	});
+	await page.goto('/');
+	const picture = (width: number) =>
+		page.evaluate((width) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = 100;
+			canvas.getContext('2d')!.fillRect(0, 0, width, 100);
+			return canvas.toDataURL().split(',')[1];
+		}, width);
+	const [wide, narrow] = await Promise.all([picture(1200), picture(300)]);
+	const pick = (data: string) =>
+		page.evaluate((data) => {
+			const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(new File([bytes], 'chat.png', { type: 'image/png' }));
+			window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+		}, data);
+	const shown = page.getByAltText('Your screenshot');
+	const width = () => shown.evaluate((image: HTMLImageElement) => image.naturalWidth);
+
+	await pick(wide);
+	await pick(narrow);
+	await expect(shown).toBeVisible();
+	await page.waitForTimeout(1200);
+	expect(await width()).toBe(300);
+
+	// The old one is gone as soon as there's another.
+	await pick(wide);
+	await expect(shown).toBeHidden();
+	await expect(shown).toBeVisible();
+	expect(await width()).toBe(1200);
+});
+
 test('a browser that fails at making a video makes a picture', async ({ page }) => {
 	await page.addInitScript(() => {
 		VideoEncoder.prototype.encode = () => {
@@ -280,6 +323,47 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.goBack();
 	await settled(5);
 	expect(asked).toEqual([href]);
+});
+
+test('a tap on the glasses that’s refused', async ({ page }) => {
+	await page.goto('/');
+	const joke = page.locator('#wall li').nth(2);
+	const before = await joke.innerText();
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*nerd', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.fulfill({
+			json: { type: 'failure', status: 429, data: '[{"problem":1},"Not today."]' }
+		});
+	});
+
+	// The list takes it back, also when the answer comes after they went back to it.
+	await joke.locator('a').click();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await page.goBack();
+	await expect(joke).not.toHaveText(before, { useInnerText: true });
+	await expect(joke).toHaveText(before, { useInnerText: true });
+
+	// The first one counts and the second doesn't: they stay up.
+	await joke.locator('a').click();
+	await page.unroute('**/*nerd');
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	const up = page.getByRole('button', { name: 'Glasses are up' });
+	await expect(up).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*nerd', (route) =>
+		route.fulfill({
+			json: { type: 'failure', status: 429, data: '[{"problem":1},"Not today."]' }
+		})
+	);
+	await up.click();
+	await expect(page.getByText('Not today.')).toBeVisible();
+	await expect(up).toBeVisible();
+	// As it was, for the next test.
+	await page.unroute('**/*nerd');
+	await up.click();
+	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.waitForLoadState('networkidle');
 });
 
 test('a problem on someone’s page comes back with what was typed', async ({ page }) => {

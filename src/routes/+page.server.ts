@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { CLAIM_MAX, levelNames } from '#lib/levels.ts';
 import { whoNames } from '#lib/who.ts';
 import { ask } from '#lib/server/ask.ts';
-import { cleanPicture } from '#lib/server/picture.ts';
 import { wall } from '#lib/server/corrections.ts';
 import { db } from '#lib/server/db/index.ts';
 import { partOfWall } from '#lib/server/part-of-wall.ts';
@@ -34,16 +33,7 @@ export const actions: Actions = {
 		const how = form.safeParse(sent);
 		const level = how.data?.level;
 		const who = how.data?.who;
-		if (screenshot instanceof File) {
-			const picture = await cleanPicture(screenshot);
-			if (!picture || !level || !who)
-				return fail(400, {
-					level,
-					who,
-					problem: 'That picture didn’t arrive in one piece. Try again.'
-				});
-			return ask(event, { picture }, level, who);
-		}
+		if (screenshot instanceof File && level && who) return ask(event, { screenshot }, level, who);
 		const said = claim.safeParse(sent.claim);
 		if (!said.success || !level || !who)
 			return fail(400, {

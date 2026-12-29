@@ -22,14 +22,16 @@
 	let { data, form }: PageProps = $props();
 
 	let copied = $state(false);
-	/** What was tapped here, shown before the server has answered and true ever since. */
+	/** What was tapped here, shown before the server has answered. */
 	let tapped = $state<boolean>();
+	/** What the server last said yes to, since `data` was loaded. */
+	let saved = $state<boolean>();
 	let taps = 0;
 	let cheers = $state(0);
 	let left = false;
 	onDestroy(() => (left = true));
 
-	const nerdy = $derived(tapped ?? data.nerds.mine);
+	const nerdy = $derived(tapped ?? saved ?? data.nerds.mine);
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
 	$effect(() => void seenNerds.set(data.id, total));
 	const url = $derived(`${page.url.origin}/${data.id}`);
@@ -70,14 +72,23 @@
 		action="?/nerd"
 		{@attach enhance(async () => {
 			const tap = ++taps;
-			tapped = !nerdy;
-			if (tapped) cheers++;
+			const on = !nerdy;
+			tapped = on;
+			if (on) cheers++;
+			// `data` is another correction's when they go to one meanwhile.
+			const { id, nerds } = data;
 			const done = await turn();
 			return async ({ result }) => {
 				done();
-				// Only the last tap has the final say, and none has on a page the visitor went to since.
-				if (left || tap !== taps) return;
-				if (result.type !== 'success') tapped = undefined;
+				if (result.type === 'success') saved = on;
+				// Only the last tap has the final say.
+				if (tap !== taps) return;
+				tapped = undefined;
+				if (left) {
+					// The list they went back to shows what they tapped, even if it didn't count.
+					seenNerds.set(id, nerds.total + Number(saved ?? nerds.mine) - Number(nerds.mine));
+					return;
+				}
 				// Not `update`, which also loads the page again: that gets in the way of someone who is
 				// already going back, and leaves them where they were.
 				await applyAction(result);

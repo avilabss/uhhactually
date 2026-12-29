@@ -43,7 +43,9 @@
 	let ready = $state(false);
 	$effect(() => void (ready = true));
 
+	let picks = 0;
 	function removePicture() {
+		picks++;
 		if (picture) URL.revokeObjectURL(picture.url);
 		picture = undefined;
 	}
@@ -52,15 +54,17 @@
 		const file = [...(files ?? [])].find(({ type }) => type.startsWith('image/'));
 		if (!file || asking) return;
 		trouble = undefined;
+		// Right away, so that nobody sends the one they're replacing.
+		removePicture();
+		const pick = picks;
 		try {
 			const small = await shrink(file);
-			// Or it was sent already, and the show is about the other one.
-			if (left || asking) return;
-			removePicture();
+			// They picked another one meanwhile, or sent what they typed.
+			if (left || asking || pick !== picks) return;
 			picture = { file: small, url: URL.createObjectURL(small) };
 		} catch (cause) {
 			console.error(cause);
-			trouble = 'That picture won’t open. Try a screenshot.';
+			if (pick === picks) trouble = 'That picture won’t open. Try a screenshot.';
 		}
 	}
 
