@@ -21,7 +21,7 @@
 		position: relative;
 		display: inline-block;
 		width: 0.42em;
-		color: var(--mark, var(--pencil));
+		color: var(--mark);
 	}
 
 	svg {

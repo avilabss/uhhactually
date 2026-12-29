@@ -4,7 +4,7 @@ import { Client } from 'pg';
 async function say(page: Page, claim: string) {
 	await page.goto('/');
 	await page.getByRole('textbox').fill(claim);
-	await page.getByRole('button', { name: 'Correct me' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 }
 
 test('correct a friend, who passes it on', async ({ page, browser }) => {
@@ -32,7 +32,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 
 	// Fires back from the same page.
 	await friend.getByRole('textbox').fill('I never lose an argument');
-	await friend.getByRole('button', { name: 'Correct someone' }).click();
+	await friend.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(friend.getByRole('button', { name: 'Send the link' })).toBeVisible();
 	expect(friend.url()).not.toBe(url);
 
@@ -136,7 +136,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.reload();
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('textbox').fill('I’m five minutes away');
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Delete it' })).toBeVisible();
@@ -156,7 +156,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.locator(`#wall a[href="${href}"]`).click();
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('textbox').fill('I’m five minutes away');
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await page.goBack();
 	await settled(5);
 	expect(asked).toEqual([href]);
@@ -168,7 +168,7 @@ test('a problem on someone’s page comes back with what was typed', async ({ pa
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
 	await page.getByRole('textbox').fill('break the expert');
 	await page.getByText('Gentle').click();
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(page.getByRole('alert')).toContainText('stormed off');
 	await expect(page.getByRole('textbox')).toHaveValue('break the expert');
 	await expect(page.getByRole('radio', { name: 'Gentle' })).toBeChecked();

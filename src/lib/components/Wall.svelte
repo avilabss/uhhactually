@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { tick, untrack } from 'svelte';
-	import { experts } from '#lib/experts.ts';
+	import { wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import type { WallPage } from '#lib/server/corrections.ts';
 	import Artwork from './Artwork.svelte';
@@ -72,7 +72,7 @@
 			<li>
 				<a
 					href={resolve('/[id=correction]', { id: entry.id })}
-					style:--wall={experts[entry.expert].wall}
+					style:--wall={wallOf(entry.expert)}
 					onclick={() => (opened = entry.id)}
 				>
 					<span class="art"><Artwork id={entry.art} thumb travels={opened === entry.id} /></span>

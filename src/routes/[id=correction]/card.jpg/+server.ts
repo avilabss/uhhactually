@@ -5,7 +5,7 @@ import alegreyaSansExt from '@fontsource/alegreya-sans/files/alegreya-sans-latin
 import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@vercel/og';
 import sharp from 'sharp';
-import { experts } from '#lib/experts.ts';
+import { wallOf } from '#lib/experts.ts';
 import { find } from '#lib/server/corrections.ts';
 import { db } from '#lib/server/db/index.ts';
 import type { RequestHandler } from './$types';
@@ -34,7 +34,7 @@ export const GET: RequestHandler = async ({ params }) => {
 				display: 'flex',
 				width: '100%',
 				height: '100%',
-				background: experts[correction.expert].wall,
+				background: wallOf(correction.expert),
 				color: '#fff'
 			},
 			[

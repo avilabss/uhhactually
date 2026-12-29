@@ -5,8 +5,6 @@
 
 :root {
 	--ink: #2b0f1b;
-	--pink: #f29c94;
-	--pencil: #d4152a;
 	--serif: 'Alegreya', 'Iowan Old Style', Palatino, Georgia, serif;
 	--sans: 'Alegreya Sans', 'Gill Sans', Candara, sans-serif;
 }
@@ -18,7 +16,8 @@
 }
 
 html {
-	background: var(--pink);
+	/* The entrance's, until the page says otherwise. */
+	background: #2e4ba6;
 }
 
 body {

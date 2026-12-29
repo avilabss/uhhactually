@@ -10,7 +10,7 @@
 	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import Room from '#lib/components/Room.svelte';
-	import { experts } from '#lib/experts.ts';
+	import { isRare, RARE_ODDS, wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
 	import { turn } from '#lib/turn.ts';
@@ -54,7 +54,7 @@
 	{#if !data.published || data.takenDown}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
-<Room wall={experts[data.expert].wall}>
+<Room wall={wallOf(data.expert)}>
 	<form
 		class="piece"
 		method="POST"
@@ -88,6 +88,9 @@
 		</button>
 		<div class="label">
 			<Joke text={data.correction} />
+			{#if isRare(data.expert)}
+				<p class="rare">Rare expert: 1 correction in {RARE_ODDS} gets one.</p>
+			{/if}
 			<p><strong>{data.expert}</strong><br />{art[data.art].credit}</p>
 			<table>
 				<tbody>
@@ -139,7 +142,7 @@
 			<a class="button" href={resolve('/')}>Correct someone else</a>
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
-			<Ask label="Correct someone" />
+			<Ask heading="h3" />
 		{/if}
 
 		<div class="small">
@@ -196,6 +199,22 @@
 
 	.label p {
 		margin: 0.9rem 0;
+	}
+
+	/* The gilding catches the light. */
+	.label .rare {
+		padding: 0.3rem 0.7rem;
+		border-radius: 6px;
+		background: linear-gradient(100deg, #ffc53d 35%, #fff3cc 50%, #ffc53d 65%) 100% 0 / 300%;
+		font-weight: 800;
+		animation: glint 3.5s 2s infinite;
+	}
+
+	@keyframes glint {
+		40%,
+		100% {
+			background-position: 0 0;
+		}
 	}
 
 	strong {

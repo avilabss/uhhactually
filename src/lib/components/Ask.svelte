@@ -1,20 +1,21 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { CLAIM_MAX, type Level, levels } from '#lib/levels.ts';
 	import { turn } from '#lib/turn.ts';
+	import { people, type Who } from '#lib/who.ts';
 	import Consulting from './Consulting.svelte';
 	import Problem from './Problem.svelte';
 
 	type Props = {
 		level?: Level;
-		/** The button's words. */
-		label: string;
+		/** On the home page the question is the title of the page. */
+		heading: 'h1' | 'h3';
 		/** What came back from the last try, when that wasn't a correction. */
-		result?: { problem?: string; favourite?: string; claim?: string } | null;
+		result?: { problem?: string; favourite?: string; claim?: string; who?: Who } | null;
 	};
-	let { level = $bindable('smug'), label, result }: Props = $props();
+	let { level = $bindable('smug'), heading, result }: Props = $props();
 
 	const examples = [
 		'We should totally hang out soon',
@@ -24,6 +25,7 @@
 		'I’m not even competitive'
 	];
 	let placeholder = $state(examples[0]);
+	let who = $state<Who>(untrack(() => result?.who) ?? 'someone');
 	let box: HTMLTextAreaElement;
 	let asking = $state<string>();
 	let left = false;
@@ -82,10 +84,23 @@
 		};
 	})}
 >
+	<svelte:element this={heading} class="question">
+		What did
+		<span class="who">
+			<!-- As wide as what's chosen; a select is as wide as its longest option. -->
+			<span aria-hidden="true">{people[who]}</span>
+			<select name="who" aria-label="Who said it" bind:value={who}>
+				{#each Object.entries(people) as [name, text] (name)}
+					<option value={name}>{text}</option>
+				{/each}
+			</select>
+		</span>
+		say this time?
+	</svelte:element>
 	<textarea
 		bind:this={box}
 		name="claim"
-		aria-label="Something someone said"
+		aria-label="What they said"
 		{placeholder}
 		maxlength={CLAIM_MAX}
 		required
@@ -106,12 +121,60 @@
 	{#if result?.problem && !asking}
 		<Problem problem={result.problem} favourite={result.favourite} />
 	{/if}
-	<button class="button" disabled={asking !== undefined}>{label}</button>
+	<button class="button" disabled={asking !== undefined}>Uhh, actually…</button>
 </form>
 
 {#if asking !== undefined}<Consulting claim={asking} />{/if}
 
 <style>
+	.question {
+		margin-bottom: 1rem;
+	}
+
+	h3.question {
+		margin-top: 0;
+		font: 900 1.6rem/1.1 var(--serif);
+	}
+
+	.who {
+		position: relative;
+		display: inline-block;
+		border-bottom: 0.09em solid #ffc53d;
+		color: #ffc53d;
+		white-space: nowrap;
+	}
+
+	/* The arrow of a list that opens. */
+	.who > span::after {
+		content: '';
+		display: inline-block;
+		width: 0.32em;
+		height: 0.32em;
+		margin: 0 0.12em 0.16em 0.24em;
+		border: solid;
+		border-width: 0 0.09em 0.09em 0;
+		rotate: 45deg;
+	}
+
+	.who:has(:focus-visible) {
+		outline: 3px solid var(--on);
+		outline-offset: 2px;
+	}
+
+	select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+		cursor: pointer;
+		/* Below 16px iPhones zoom in on it. */
+		font-size: 1rem;
+	}
+
+	option {
+		color: var(--ink);
+	}
+
 	textarea {
 		display: block;
 		width: 100%;
