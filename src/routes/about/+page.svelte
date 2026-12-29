@@ -34,7 +34,8 @@
 			</li>
 			<li>A correction gets a link that can’t be guessed. Whoever has the link can see it.</li>
 			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
-			<li>You can delete it, from the browser you made it in.</li>
+			<li>If it isn’t on the home page, it’s deleted after 90 days.</li>
+			<li>You can delete it sooner, from the browser you made it in.</li>
 			<li>
 				“Make it a story” makes the video on your own device. It goes nowhere until you share it.
 			</li>

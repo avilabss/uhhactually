@@ -22,6 +22,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		expert: correction.expert,
 		art: correction.art,
 		published: correction.publishedAt !== null,
+		/** Nothing for one on the home page, which stays. */
+		until: correction.publishedAt ? undefined : correction.expiresAt,
 		takenDown: correction.hiddenAt !== null,
 		// The ones the site came with were read before they went in, and reports don't count.
 		reportable: correction.owner !== null,

@@ -15,6 +15,12 @@
 				? 'Nothing here. Someone was probably right about something.'
 				: 'Uhh, actually, that broke.'}
 		</h1>
+		{#if page.status === 404}
+			<p>
+				If it was a correction: its maker can take it back, and one that isn’t on the home page goes
+				after 90 days.
+			</p>
+		{/if}
 		<a class="button" href={resolve('/')}>Correct someone</a>
 	</div>
 </Room>

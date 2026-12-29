@@ -70,6 +70,28 @@ test('only its maker can delete a correction', async () => {
 	expect(await find(db, id)).toBeUndefined();
 });
 
+test('a link-only correction goes after its time, and one on the wall stays', async () => {
+	const [old, onTheWall, fresh] = [await make(), await make(), await make()];
+	await setPublished(db, onTheWall, 'maker', true);
+	for (const id of [old, onTheWall])
+		await db
+			.update(schema.corrections)
+			.set({ expiresAt: sql`now() - interval '1 minute'` })
+			.where(eq(schema.corrections.id, id));
+	expect(await find(db, old, 'maker')).toBeUndefined();
+	expect(await find(db, onTheWall)).toBeDefined();
+
+	await make();
+	const left = await db.select({ id: schema.corrections.id }).from(schema.corrections);
+	expect(left.map(({ id }) => id)).not.toContain(old);
+	expect(left.map(({ id }) => id)).toContain(fresh);
+
+	// Taken off the wall, it gets its time again.
+	await setPublished(db, onTheWall, 'maker', false);
+	const { expiresAt } = await find(db, onTheWall);
+	expect(expiresAt.getTime() - Date.now()).toBeGreaterThan(89 * 24 * 60 * 60 * 1000);
+});
+
 test('one visitor is one nerd, and can take it back', async () => {
 	const id = await make();
 	await setNerd(db, id, 'fan', true);

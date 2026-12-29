@@ -5,6 +5,9 @@ import type { Expert } from '../../experts.ts';
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
+/** People scroll back in a chat for weeks, but nobody needs a joke about their lunch forever. */
+export const IN_90_DAYS = sql`now() + interval '90 days'`;
+
 /** Only jokes are kept. Sad messages and refused ones are answered and forgotten. */
 export const corrections = pgTable(
 	'corrections',
@@ -19,6 +22,8 @@ export const corrections = pgTable(
 		createdAt: time('created_at').notNull().defaultNow(),
 		/** On the home page since; null while only people with the link can see it. */
 		publishedAt: time('published_at'),
+		/** When it goes, unless it's on the home page then. */
+		expiresAt: time('expires_at').notNull().default(IN_90_DAYS),
 		/** Taken down after reports. */
 		hiddenAt: time('hidden_at')
 	},

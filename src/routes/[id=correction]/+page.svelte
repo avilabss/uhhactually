@@ -32,6 +32,10 @@
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
 	$effect(() => void seenNerds.set(data.id, total));
 	const url = $derived(`${page.url.origin}/${data.id}`);
+	// In UTC, so the server and the browser write the same.
+	const until = $derived(
+		data.until?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+	);
 	const sending = $derived(copied ? 'Link copied' : 'Send the link');
 	const title = $derived(`You’ve been corrected by ${data.expert}`);
 
@@ -150,7 +154,7 @@
 				<p>
 					{data.published
 						? 'Everyone can see this one now.'
-						: 'Right now, only people with the link can see it.'}
+						: `Right now, only people with the link can see it, until ${until}.`}
 				</p>
 			</form>
 			<a class="button" href={resolve('/')}>Correct someone else</a>
@@ -160,6 +164,7 @@
 		{/if}
 
 		<div class="small">
+			{#if !data.mine && until}<p>This link works until {until}.</p>{/if}
 			{#if data.mine}
 				<form method="POST" action="?/remove" {@attach enhance()}>
 					<button class="link">Delete it</button>
@@ -345,7 +350,10 @@
 
 	.small {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		justify-content: flex-end;
+		gap: 0 1rem;
 		margin-top: 0.9rem;
 	}
 

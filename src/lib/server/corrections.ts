@@ -1,9 +1,9 @@
-import { and, count, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNotNull, isNull, lt, not, or, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { artIds, type ArtId } from '../art.ts';
 import { spans, type Span } from '../spans.ts';
 import type { Database } from './db/index.ts';
-import { corrections, nerds, reports } from './db/schema.ts';
+import { corrections, IN_90_DAYS, nerds, reports } from './db/schema.ts';
 
 /** Enough people that one with a grudge can't take a joke down, few enough to act fast. */
 export const REPORTS_TO_HIDE = 3;
@@ -11,12 +11,18 @@ export const REPORTS_TO_HIDE = 3;
 const WALL_PAGE = 8;
 
 const visible = isNull(corrections.hiddenAt);
+const expired = and(isNull(corrections.publishedAt), lt(corrections.expiresAt, sql`now()`))!;
 const onWall = and(visible, isNotNull(corrections.publishedAt));
 
 export async function create(
 	db: Database,
-	values: Omit<typeof corrections.$inferInsert, 'id' | 'createdAt' | 'publishedAt' | 'hiddenAt'>
+	values: Pick<
+		typeof corrections.$inferInsert,
+		'claim' | 'expert' | 'correction' | 'art' | 'owner'
+	>
 ) {
+	// Whoever makes a new one clears out the old ones, so there's no schedule to look after.
+	await db.delete(corrections).where(expired);
 	// 10 characters is 60 bits: a link nobody finds by guessing.
 	const id = nanoid(10);
 	await db.insert(corrections).values({ ...values, id });
@@ -36,7 +42,11 @@ export async function find(db: Database, id: string, viewer?: string) {
 		.select()
 		.from(corrections)
 		.where(
-			and(eq(corrections.id, id), viewer ? or(visible, eq(corrections.owner, viewer)) : visible)
+			and(
+				eq(corrections.id, id),
+				not(expired),
+				viewer ? or(visible, eq(corrections.owner, viewer)) : visible
+			)
 		);
 	return row && hung(row);
 }
@@ -60,7 +70,7 @@ export async function setNerd(db: Database, id: string, visitor: string, on: boo
 export async function setPublished(db: Database, id: string, owner: string, on: boolean) {
 	await db
 		.update(corrections)
-		.set({ publishedAt: on ? new Date() : null })
+		.set(on ? { publishedAt: new Date() } : { publishedAt: null, expiresAt: IN_90_DAYS })
 		.where(and(eq(corrections.id, id), eq(corrections.owner, owner)));
 }
 
