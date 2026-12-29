@@ -1,4 +1,5 @@
--- The wall on opening day, picked by hand. They have no owner, so nobody can take them down but us.
+-- The wall on opening day, picked by hand. A minute apart, so they show in this order until people
+-- choose their own. They have no owner, so nobody can take them down but us.
 INSERT INTO "corrections" ("id", "claim", "level", "expert", "correction", "art", "published_at") VALUES
 	('WKbsDE5kGZ', 'My cat loves me', 'roast', 'The Biologist', 'Uhh, actually, that head rub is scent marking. You’ve been filed with the table leg, except the table leg doesn’t make kissing noises at her.', 'silence', now() - interval '0 minutes'),
 	('oDiPCFdcER', 'That meeting could have been an email', 'roast', 'The Lawyer', 'Uhh, actually, your objection is undermined by the record, which shows that at minute fifty-eight you asked, “Can I just add something?”', 'jurist', now() - interval '1 minutes'),

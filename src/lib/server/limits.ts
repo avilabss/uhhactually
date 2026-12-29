@@ -3,7 +3,7 @@ import type { Database } from './db/index.ts';
 import { attempts } from './db/schema.ts';
 
 /** Per address in 24 hours. A shared office or school counts as one, so these are generous. */
-const PER_ADDRESS = { correct: 30, nerd: 300, report: 20 } as const;
+export const PER_ADDRESS = { correct: 30, nerd: 300, report: 20 } as const;
 
 export type Action = keyof typeof PER_ADDRESS;
 

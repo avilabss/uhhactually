@@ -13,6 +13,7 @@ export const variables = defineEnvVars({
 		schema: required,
 		description: 'Keys the hashes that stand in for IP addresses and visitor cookies'
 	},
+	// 500 is about $1.85 a day at $0.0037 each, and $6.30 if every answer used all its tokens.
 	DAILY_CORRECTIONS: {
 		schema: (value) => {
 			const limit = Number(value || 500);

@@ -66,7 +66,7 @@ export async function correct(claim: string, level: Level): Promise<Verdict> {
 				disallowPromptTraining: true
 			}
 		},
-		// Below Vercel's own limit for the function, so visitors get our message and not its error.
+		// Ten times the usual wait, and well below Vercel's 300 s for the function, so visitors get our message and not its error.
 		abortSignal: AbortSignal.timeout(20_000)
 	});
 	return output;

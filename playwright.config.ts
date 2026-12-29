@@ -17,6 +17,7 @@ export default defineConfig({
 	webServer: [
 		{ command: 'node e2e/gateway.ts', url: 'http://localhost:4174' },
 		{
+			// Up to 10 connections, because that's what pg's pool opens.
 			command:
 				'npm run build && pglite-server --db=memory:// --port=5435 --max-connections=10 --include-database-url --run "drizzle-kit migrate && vite preview --port 4173 --strictPort"',
 			url: 'http://localhost:4173',

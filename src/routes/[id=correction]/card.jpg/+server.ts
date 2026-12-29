@@ -42,6 +42,7 @@ export const GET: RequestHandler = async ({ params }) => {
 					type: 'img',
 					props: {
 						src: `data:image/jpeg;base64,${art}`,
+						// The art's own size, a little over a third of the card.
 						width: 456,
 						height: 630,
 						style: { flexShrink: 0 }
@@ -93,7 +94,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	return new Response(new Uint8Array(jpeg), {
 		headers: {
 			'content-type': 'image/jpeg',
-			// Not in Vercel's cache, or the picture would outlive a deleted correction.
+			// Drawn again each time, in about 0.1 s. Not in Vercel's cache, or the picture would outlive a deleted correction.
 			'cache-control': 'private, max-age=3600',
 			// The page says noindex when it's link-only, but a picture can be found without its page.
 			'x-robots-tag': 'noindex'

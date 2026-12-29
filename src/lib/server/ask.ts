@@ -5,7 +5,7 @@ import type { Level } from '../levels.ts';
 import { correct, type Verdict } from './corrector.ts';
 import { anyFromWall, create } from './corrections.ts';
 import { db } from './db/index.ts';
-import { admit } from './limits.ts';
+import { admit, PER_ADDRESS } from './limits.ts';
 import { address, visitor } from './visitor.ts';
 
 /**
@@ -16,7 +16,7 @@ export async function ask(event: RequestEvent, claim: string, level: Level, pare
 	const admitted = await admit(db, 'correct', address(event), DAILY_CORRECTIONS);
 	if (admitted === 'address')
 		return fail(429, {
-			problem: 'That’s your 30 corrections for today. Uhh, actually, most people stop at two.'
+			problem: `That’s your ${PER_ADDRESS.correct} corrections for today. Uhh, actually, most people stop at two.`
 		});
 	if (admitted === 'site')
 		return fail(503, {
