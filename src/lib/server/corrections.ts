@@ -4,10 +4,10 @@ import {
 	desc,
 	DrizzleQueryError,
 	eq,
+	getTableColumns,
 	gt,
 	isNotNull,
 	isNull,
-	or,
 	sql
 } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
@@ -39,14 +39,27 @@ export async function create(
 	return id;
 }
 
-/** One that was taken down is still there for its owner, who may want to delete it. */
+/**
+ * One that was taken down is still there for its owner, who may want to delete it. A reply quotes
+ * what it answers, so it's down as long as anything above it is.
+ */
 export async function find(db: Database, id: string, viewer?: string) {
 	const [row] = await db
-		.select()
+		.select({
+			...getTableColumns(corrections),
+			takenDown: sql<boolean>`(
+				with recursive thread as (
+					select parent_id, hidden_at from corrections where id = ${id}
+					union all
+					select above.parent_id, above.hidden_at
+					from corrections above join thread on above.id = thread.parent_id
+				)
+				select bool_or(hidden_at is not null) from thread
+			)`
+		})
 		.from(corrections)
-		.where(
-			and(eq(corrections.id, id), viewer ? or(visible, eq(corrections.owner, viewer)) : visible)
-		);
+		.where(eq(corrections.id, id));
+	if (row?.takenDown && (!viewer || row.owner !== viewer)) return undefined;
 	return row;
 }
 

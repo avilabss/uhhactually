@@ -63,18 +63,20 @@
 				</tbody>
 			</table>
 		</div>
-		<form class="wide" method="POST" action="?/nerd" {@attach enhance()}>
-			<button
-				class="nerd"
-				name="on"
-				value={String(!data.nerds.mine)}
-				aria-pressed={data.nerds.mine}
-			>
-				<Glasses />
-				<span>{data.nerds.mine ? 'Glasses pushed up' : 'Push up glasses'}</span>
-				<span class="count">{formatNerds(data.nerds.total)}</span>
-			</button>
-		</form>
+		{#if !data.takenDown}
+			<form class="wide" method="POST" action="?/nerd" {@attach enhance()}>
+				<button
+					class="nerd"
+					name="on"
+					value={String(!data.nerds.mine)}
+					aria-pressed={data.nerds.mine}
+				>
+					<Glasses />
+					<span>{data.nerds.mine ? 'Glasses pushed up' : 'Push up glasses'}</span>
+					<span class="count">{formatNerds(data.nerds.total)}</span>
+				</button>
+			</form>
+		{/if}
 	</div>
 
 	{#if form?.problem}

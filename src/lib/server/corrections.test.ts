@@ -108,6 +108,17 @@ test('enough different people reporting takes a correction down', async () => {
 	expect(await find(db, id, 'maker')).toBeDefined();
 });
 
+test('a takedown covers the replies, also one written later', async () => {
+	const id = await make();
+	const reply = await make(await make(id));
+	for (let i = 0; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);
+
+	for (const quoting of [reply, await make(id)]) {
+		expect(await find(db, quoting)).toBeUndefined();
+		expect(await find(db, quoting, 'maker')).toMatchObject({ takenDown: true });
+	}
+});
+
 test('reports can’t take down the corrections the site came with', async () => {
 	const [{ id }] = await wall(db);
 	for (let i = 0; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);

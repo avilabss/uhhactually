@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 		isReply: correction.parentId !== null,
 		parentId: parent?.id,
 		published: correction.publishedAt !== null,
-		takenDown: correction.hiddenAt !== null,
+		takenDown: correction.takenDown,
 		// The ones the site came with were read before they went in, and reports don't count.
 		reportable: correction.owner !== null,
 		mine: me !== undefined && correction.owner === me,

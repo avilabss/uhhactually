@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { Client } from 'pg';
 
 async function say(page: Page, claim: string) {
 	await page.goto('/');
@@ -49,6 +50,38 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await expect(page).toHaveURL('/');
 	expect((await friend.goto(url))?.status()).toBe(404);
 	await context.close();
+});
+
+test('a correction that’s taken down goes, with its replies and pictures', async ({
+	page,
+	browser
+}) => {
+	await say(page, 'I’m five minutes away');
+	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	const original = page.url();
+	await page.getByRole('button', { name: 'correct this correction' }).click();
+	await expect(page.getByRole('link', { name: 'itself a correction' })).toBeVisible();
+	const reply = page.url();
+
+	// As the README says to do it by hand: all reports from here count as one person's.
+	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
+	await database.connect();
+	await database.query('update corrections set hidden_at = now() where id = $1', [
+		new URL(original).pathname.slice(1)
+	]);
+	await database.end();
+
+	const stranger = await browser.newContext();
+	for (const url of [original, reply])
+		for (const address of [url, `${url}/card.jpg`])
+			expect((await stranger.request.get(address)).status(), address).toBe(404);
+	await stranger.close();
+
+	await page.goto(original);
+	await expect(page.getByText('so it was taken down')).toBeVisible();
+	await expect(page.getByRole('button')).toHaveText(['Delete it']);
+	await page.getByRole('button', { name: 'Delete it' }).click();
+	await expect(page).toHaveURL('/');
 });
 
 test('something sad gets a kind answer and no page', async ({ page }) => {
