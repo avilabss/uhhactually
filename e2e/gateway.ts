@@ -24,7 +24,13 @@ createServer((request, response) => {
 			return response.end('{"error":{"message":"No.","type":"invalid_request_error"}}');
 		}
 		const { kind, correction } = answers.find(({ when }) => prompt.includes(when))!;
-		const text = JSON.stringify({ kind, expert: 'The Physicist', correction });
+		const text = JSON.stringify({
+			kind,
+			expert: 'The Physicist',
+			correction,
+			mood: 'bored',
+			otherMood: 'outraged'
+		});
 		response.end(
 			JSON.stringify({
 				content: [{ type: 'text', text }],

@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
+import { artIds, type ArtId } from '../art.ts';
 import type { Database } from './db/index.ts';
 import { corrections, nerds, reports } from './db/schema.ts';
 
@@ -21,6 +22,13 @@ export async function create(
 	return id;
 }
 
+/**
+ * A correction can have a piece that this version of the site doesn't know: after a rollback, or
+ * while a new version is on its way in. It hangs something else then, rather than breaking the page.
+ */
+const hung = <Row extends { art: ArtId }>(row: Row): Row =>
+	artIds.includes(row.art) ? row : { ...row, art: 'mocking' };
+
 /** One that was taken down is still there for its owner, who may want to delete it. */
 export async function find(db: Database, id: string, viewer?: string) {
 	const [row] = await db
@@ -29,7 +37,7 @@ export async function find(db: Database, id: string, viewer?: string) {
 		.where(
 			and(eq(corrections.id, id), viewer ? or(visible, eq(corrections.owner, viewer)) : visible)
 		);
-	return row;
+	return row && hung(row);
 }
 
 export async function nerdsOf(db: Database, id: string, visitor: string | undefined) {
@@ -98,7 +106,7 @@ export async function wall(db: Database, from = 0) {
 		// One more than a page, to know whether there's another.
 		.limit(WALL_PAGE + 1);
 	return {
-		entries: rows.slice(0, WALL_PAGE),
+		entries: rows.slice(0, WALL_PAGE).map(hung),
 		next: rows.length > WALL_PAGE ? from + WALL_PAGE : undefined
 	};
 }

@@ -52,7 +52,7 @@ export async function ask(event: RequestEvent, claim: string, level: Level, who:
 		});
 	}
 
-	const { kind, correction } = verdict;
+	const { kind, correction, mood, otherMood } = verdict;
 	if (kind !== 'joke') return { aside: correction };
 	const expert = as ?? verdict.expert;
 
@@ -60,7 +60,7 @@ export async function ask(event: RequestEvent, claim: string, level: Level, who:
 		claim,
 		expert,
 		correction,
-		art: pickArt(expert),
+		art: pickArt(expert, [mood, otherMood]),
 		owner: visitor(event.cookies)
 	});
 	redirect(303, `/${id}`);

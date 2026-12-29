@@ -69,6 +69,8 @@
 		padding: 1.4rem max(1.25rem, 50vw - 26rem) 1.6rem;
 		background: var(--wall);
 		color: var(--on);
+		/* On a phone, a frame's corner swings past the edge, which would widen the page. */
+		overflow-x: clip;
 		transition: background-color 0.5s;
 	}
 

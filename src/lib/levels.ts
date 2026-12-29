@@ -1,10 +1,10 @@
 import type { ArtId } from './art.ts';
 
-/** How mean. Picking one repaints the entrance and changes the mood of the man in the frame. */
+/** How mean. Picking one repaints the entrance and changes who looks at you from the frame. */
 export const levels = {
-	gentle: { label: 'Gentle', wall: '#1f6b4c', art: 'silence' },
-	smug: { label: 'Smug', wall: '#2e4ba6', art: 'mocking' },
-	roast: { label: 'Roast', wall: '#a32a1c', art: 'yawning' }
+	gentle: { label: 'Gentle', wall: '#1f6b4c', art: 'mask' },
+	smug: { label: 'Smug', wall: '#2e4ba6', art: 'letter' },
+	roast: { label: 'Roast', wall: '#a32a1c', art: 'point' }
 } as const satisfies Record<string, { label: string; wall: string; art: ArtId }>;
 
 export type Level = keyof typeof levels;

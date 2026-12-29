@@ -48,6 +48,15 @@ test('a correction reaches the wall only when its maker puts it there', async ()
 	expect(await onWall(id)).toBe(true);
 });
 
+test('a piece from a newer version of the site is replaced, not missing', async () => {
+	const id = await make();
+	await setPublished(db, id, 'maker', true);
+	await db.execute(sql`update corrections set art = 'not hung yet' where id = ${id}`);
+
+	expect((await find(db, id)).art).toBe('mocking');
+	expect((await wall(db)).entries.find((entry) => entry.id === id)?.art).toBe('mocking');
+});
+
 test('only its maker can delete a correction', async () => {
 	const id = await make();
 	await remove(db, id, 'someone else');
