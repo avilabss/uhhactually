@@ -66,12 +66,14 @@
 
 	.art {
 		--art-ratio: 1;
+		/* Leaves room above and below for the claim and the line, also on a phone held sideways. */
 		width: min(17rem, 44dvh);
 		transform-origin: 50% -3rem;
 		animation: swing 1.1s ease-out;
 	}
 
 	.busy {
+		/* Three lines, so the picture doesn't jump when one expert has more to say. */
 		min-height: 5.6rem;
 		max-width: 20rem;
 		font: 900 1.75rem/1.05 var(--serif);

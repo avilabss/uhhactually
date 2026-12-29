@@ -57,6 +57,8 @@
 	});
 </script>
 
+<!-- Always asks the home page, so from a correction's page that's also where a problem or a kind
+     answer shows, with what they typed. -->
 <form
 	method="POST"
 	action={resolve('/')}

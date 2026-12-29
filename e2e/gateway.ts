@@ -6,11 +6,6 @@ import { createServer } from 'node:http';
  */
 const answers = [
 	{ when: 'miss my grandmother', kind: 'sincere', correction: 'Uhh, actually, no notes.' },
-	{
-		when: 'Uhh, actually',
-		kind: 'joke',
-		correction: 'Uhh, actually, that correction was missing a footnote.'
-	},
 	{ when: '', kind: 'joke', correction: 'Uhh, actually, minutes are not a distance.' }
 ];
 

@@ -97,6 +97,7 @@
 	}
 
 	.glasses {
+		/* Halfway down the nose. */
 		--slipped: translate(-46%, 28%) rotate(7deg);
 		position: absolute;
 		transform: translate(-50%, -50%);
@@ -107,6 +108,7 @@
 		transform: var(--slipped);
 	}
 
+	/* Slides down slowly, as they do, and gets pushed back up in a flick. */
 	.slipping {
 		animation: slip 6s 1.5s infinite;
 	}

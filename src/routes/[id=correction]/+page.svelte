@@ -267,7 +267,8 @@
 	}
 
 	.cheer i {
-		/* Fans out from the button: the middle ones first and highest. */
+		/* Seven glasses, so the fourth (3) is in the middle. They fan out from the button in an arc
+		   about as wide as a phone, the middle ones first and highest; sizes set by eye. */
 		--side: calc(var(--index) - 3);
 		--away: max(var(--side), -1 * var(--side));
 		position: absolute;
