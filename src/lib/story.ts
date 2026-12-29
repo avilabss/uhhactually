@@ -12,11 +12,19 @@ import {
 	Quality
 } from 'mediabunny';
 import { art, artUrl, type ArtId, type Piece } from './art.ts';
+import type { Line } from './chat.ts';
 import { countWords, unbreakable } from './breaks.ts';
 import { wallOf, type Expert } from './experts.ts';
 import { wordDelay } from './timing.ts';
 
-export type Told = { claim: string; correction: string; expert: Expert; art: ArtId };
+/** `chat` ends with the claim. */
+export type Told = {
+	claim: string;
+	chat?: Line[];
+	correction: string;
+	expert: Expert;
+	art: ArtId;
+};
 
 // What Instagram, TikTok, Snapchat and WhatsApp all show full screen. H.264 wants even sizes.
 const WIDTH = 1080;
@@ -31,11 +39,14 @@ const INK = '#2b0f1b';
 const GOLD = '#ffc53d';
 
 // The sizes, gaps and times here and below were set by eye, to look like the page.
+const EDGE = 80;
 const MOULDING = 32;
 /** The site's address, with the gap below it. */
 const ADDRESS = 90;
 /** Around the claim, above and below together. */
 const BUBBLE = 50;
+/** From one message to the next. */
+const BETWEEN = 16;
 const ABOVE_FRAME = 40;
 const BELOW_FRAME = 50;
 /** Around the joke, above and below together, with the expert's name. */
@@ -117,48 +128,72 @@ async function loadImage(url: string) {
 }
 
 /**
+ * The size of the letters and of the picture, by eye: short jokes get a big picture, long ones the
+ * room they need. Tried from the top; the last fits 200 characters of claim and 200 of joke when
+ * each is as wide as a Japanese one.
+ */
+const SIZES = [
+	[78, 860],
+	[74, 740],
+	[70, 640],
+	[60, 620],
+	[50, 580],
+	[42, 540],
+	[36, 460],
+	[30, 380]
+];
+/** The same with a chat above it, where the letters matter more than the picture. */
+const SIZES_WITH_CHAT = [
+	[66, 640],
+	[60, 520],
+	[54, 420]
+];
+
+/**
  * Works out where everything goes, and returns how long it takes in seconds and what draws one
  * moment of it. `draw` can go to any moment, on a canvas of any size with the story's shape; `ratio`
  * is the picture's height for its width.
  */
-async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert, art: id }: Told) {
+async function stage(
+	ctx: CanvasRenderingContext2D,
+	{ claim, chat = [{ mine: false, text: claim }], correction, expert, art: id }: Told
+) {
 	const css = getComputedStyle(document.documentElement);
 	const serif = `900 $ ${css.getPropertyValue('--serif')}`;
 	const sans = `500 $ ${css.getPropertyValue('--sans')}`;
 	// Only fonts the page has used are there already, and only for the letters it used.
 	await Promise.all([
 		document.fonts.load(serif.replace('$', '60px'), correction),
-		document.fonts.load(sans.replace('$', '60px'), claim)
+		document.fonts.load(sans.replace('$', '60px'), chat.map(({ text }) => text).join(''))
 	]);
 
 	const piece: Piece = art[id];
 	const glasses = piece.eyes;
 
-	// The size of the letters and of the picture, by eye: short jokes get a big picture, long ones the
-	// room they need. Tried from the top; the last fits 200 characters of claim and 200 of joke when
-	// each is as wide as a Japanese one.
-	let said!: Block, joke!: Block, height!: number, frame!: number;
-	for (const [size, side] of [
-		[78, 860],
-		[74, 740],
-		[70, 640],
-		[60, 620],
-		[50, 580],
-		[42, 540],
-		[36, 460],
-		[30, 380]
-	]) {
+	let bubbles!: (Block & { mine: boolean })[], joke!: Block, height!: number, frame!: number;
+	function lay(lines: Line[], size: number, side: number) {
 		frame = side;
-		said = wrap(ctx, claim, sans, Math.min(56, size), 800);
+		bubbles = lines.map(({ mine, text }, index) => ({
+			mine,
+			// What led up to it is smaller.
+			...wrap(ctx, text, sans, Math.min(56, size) * (index < lines.length - 1 ? 0.8 : 1), 800)
+		}));
 		joke = wrap(ctx, correction, serif, size, 820);
-		height =
-			ADDRESS + said.height + BUBBLE + ABOVE_FRAME + frame + BELOW_FRAME + joke.height + LABEL;
-		if (height <= BOTTOM - TOP) break;
+		const said = bubbles.reduce((sum, bubble) => sum + bubble.height + BUBBLE + BETWEEN, -BETWEEN);
+		height = ADDRESS + said + ABOVE_FRAME + frame + BELOW_FRAME + joke.height + LABEL;
+		return height <= BOTTOM - TOP;
 	}
+	// A long chat loses its first messages before the letters get small.
+	fitting: for (let first = 0; first < chat.length; first++)
+		for (const [size, side] of first < chat.length - 1 ? SIZES_WITH_CHAT : SIZES)
+			if (lay(chat.slice(first), size, side)) break fitting;
+
 	const top = TOP + Math.max(0, (BOTTOM - TOP - height) / 2);
 
-	// The claim gets its reading time, but nobody waits more than about four seconds for the joke.
-	const jokeAt = 0.9 + Math.min(3, countWords(claim) * READING);
+	// What was said gets its reading time, but nobody waits more than about four seconds for the joke,
+	// or seven after a chat.
+	const words = bubbles.reduce((sum, { lines }) => sum + countWords(lines.join(' ')), 0);
+	const jokeAt = 0.9 + Math.min(bubbles.length > 1 ? 6 : 3, words * READING);
 	const spoken = jokeAt + wordDelay(correction.split(' ').length);
 	// A second more than reading takes, before it starts over.
 	const duration = Math.ceil(spoken + countWords(correction) * READING + 1);
@@ -178,22 +213,29 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		ctx.fillText('uhhactually.com', WIDTH / 2, y + 30);
 		y += ADDRESS;
 
-		// The claim, as in the chat it came from. There from the first frame, which apps show as the cover.
-		const bubble = {
-			x: (WIDTH - said.width) / 2 - 40,
-			width: said.width + 80,
-			height: said.height + BUBBLE
-		};
-		ctx.fillStyle = '#fff';
-		ctx.beginPath();
-		ctx.roundRect(bubble.x, y, bubble.width, bubble.height, [44, 44, 44, 10]);
-		ctx.fill();
-		ctx.fillStyle = INK;
-		ctx.font = sans.replace('$', `${said.size}px`);
-		said.lines.forEach((line, index) =>
-			ctx.fillText(line, WIDTH / 2, y + BUBBLE / 2 + (index + 0.5) * said.size * LINE)
-		);
-		y += bubble.height + ABOVE_FRAME;
+		// What was said, as in the chat it came from. There from the first frame, which apps show as the
+		// cover. One message is in the middle; several are on their own sides, like the label's edges.
+		bubbles.forEach((said, index) => {
+			const width = said.width + 80;
+			const tall = said.height + BUBBLE;
+			const x =
+				bubbles.length === 1 ? (WIDTH - width) / 2 : said.mine ? WIDTH - EDGE - width : EDGE;
+			ctx.fillStyle = '#fff';
+			ctx.beginPath();
+			ctx.roundRect(x, y, width, tall, said.mine ? [44, 44, 10, 44] : [44, 44, 44, 10]);
+			ctx.fill();
+			if (said.mine) {
+				// The page's tint for them.
+				ctx.fillStyle = `color-mix(in srgb, ${wallOf(expert)} 20%, transparent)`;
+				ctx.fill();
+			}
+			ctx.fillStyle = INK;
+			ctx.font = sans.replace('$', `${said.size}px`);
+			said.lines.forEach((line, row) =>
+				ctx.fillText(line, x + width / 2, y + BUBBLE / 2 + (row + 0.5) * said.size * LINE)
+			);
+			y += tall + (index < bubbles.length - 1 ? BETWEEN : ABOVE_FRAME);
+		});
 
 		// The frame hangs from a nail above it.
 		ctx.save();
@@ -243,7 +285,7 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		y += frame + BELOW_FRAME;
 
 		// The label, and on it the joke, word by word.
-		const label = { x: 80, width: WIDTH - 160, height: joke.height + LABEL };
+		const label = { x: EDGE, width: WIDTH - 2 * EDGE, height: joke.height + LABEL };
 		ctx.globalAlpha = between(jokeAt - 0.4, jokeAt - 0.15, time);
 		ctx.fillStyle = '#fff';
 		ctx.fillRect(label.x, y, label.width, label.height);

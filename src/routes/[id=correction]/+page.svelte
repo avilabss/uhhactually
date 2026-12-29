@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import { art } from '#lib/art.ts';
 	import Artwork from '#lib/components/Artwork.svelte';
 	import Ask from '#lib/components/Ask.svelte';
+	import Chat from '#lib/components/Chat.svelte';
 	import Glasses from '#lib/components/Glasses.svelte';
 	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
@@ -13,6 +14,7 @@
 	import Story from '#lib/components/Story.svelte';
 	import { isRare, RARE_ODDS, wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
+	import { seenNerds } from '#lib/seen-nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
 	import { turn } from '#lib/turn.ts';
 	import type { PageProps } from './$types';
@@ -20,16 +22,23 @@
 	let { data, form }: PageProps = $props();
 
 	let copied = $state(false);
-	/** What was just tapped, shown before the server has answered. */
+	/** What was tapped here, shown before the server has answered. */
 	let tapped = $state<boolean>();
+	/** What the server last said yes to, since `data` was loaded. */
+	let saved = $state<boolean>();
 	let taps = 0;
 	let cheers = $state(0);
 	let left = false;
 	onDestroy(() => (left = true));
 
-	const nerdy = $derived(tapped ?? data.nerds.mine);
+	const nerdy = $derived(tapped ?? saved ?? data.nerds.mine);
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
+	$effect(() => void seenNerds.set(data.id, total));
 	const url = $derived(`${page.url.origin}/${data.id}`);
+	// In UTC, so the server and the browser write the same.
+	const until = $derived(
+		data.until?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+	);
 	const sending = $derived(copied ? 'Link copied' : 'Send the link');
 	const title = $derived(`You’ve been corrected by ${data.expert}`);
 
@@ -63,19 +72,34 @@
 		action="?/nerd"
 		{@attach enhance(async () => {
 			const tap = ++taps;
-			tapped = !nerdy;
-			if (tapped) cheers++;
+			const on = !nerdy;
+			tapped = on;
+			if (on) cheers++;
+			// `data` is another correction's when they go to one meanwhile.
+			const { id, nerds } = data;
 			const done = await turn();
-			return async ({ update }) => {
+			return async ({ result }) => {
 				done();
-				// Only the last tap has the final say, and none has on a page the visitor went to since.
-				if (left || tap !== taps) return;
-				await update();
-				if (tap === taps) tapped = undefined;
+				if (result.type === 'success') saved = on;
+				// Only the last tap has the final say.
+				if (tap !== taps) return;
+				tapped = undefined;
+				if (left) {
+					// The list they went back to shows what they tapped, even if it didn't count.
+					seenNerds.set(id, nerds.total + Number(saved ?? nerds.mine) - Number(nerds.mine));
+					return;
+				}
+				// Not `update`, which also loads the page again: that gets in the way of someone who is
+				// already going back, and leaves them where they were.
+				await applyAction(result);
 			};
 		})}
 	>
-		<p class="bubble claim">{data.claim}</p>
+		{#if data.chat}
+			<div class="chat"><Chat lines={data.chat} /></div>
+		{:else}
+			<p class="bubble claim">{data.claim}</p>
+		{/if}
 		<!-- The glasses are on the painting, so that's where people will tap. The button below does
 		     the same for the keyboard and for screen readers. -->
 		<button
@@ -146,7 +170,7 @@
 				<p>
 					{data.published
 						? 'Everyone can see this one now.'
-						: 'Right now, only people with the link can see it.'}
+						: `Right now, only people with the link can see it, until ${until}.`}
 				</p>
 			</form>
 			<a class="button" href={resolve('/')}>Correct someone else</a>
@@ -156,6 +180,7 @@
 		{/if}
 
 		<div class="small">
+			{#if !data.mine && until}<p>This link works until {until}.</p>{/if}
 			{#if data.mine}
 				<form method="POST" action="?/remove" {@attach enhance()}>
 					<button class="link">Delete it</button>
@@ -175,6 +200,13 @@
 	.piece {
 		display: grid;
 		gap: 1.2rem;
+	}
+
+	.chat {
+		display: grid;
+		/* As wide as a phone, or an answer ends up far from its question. */
+		max-width: 28rem;
+		gap: 0.4rem;
 	}
 
 	.claim {
@@ -341,7 +373,10 @@
 
 	.small {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		justify-content: flex-end;
+		gap: 0 1rem;
 		margin-top: 0.9rem;
 	}
 
@@ -360,6 +395,7 @@
 		}
 
 		.claim,
+		.chat,
 		.wide {
 			grid-column: 1 / -1;
 		}

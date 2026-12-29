@@ -65,6 +65,78 @@ test('a correction becomes a story', async ({ page }) => {
 	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
 });
 
+test('a screenshot of a chat', async ({ page }) => {
+	await page.goto('/');
+	const add = page.getByLabel('Add a screenshot of the chat');
+	await add.setInputFiles({
+		name: 'notes.png',
+		mimeType: 'image/png',
+		buffer: Buffer.from('not a picture')
+	});
+	await expect(page.getByText('That picture won’t open')).toBeVisible();
+
+	// Any picture will do for the stand-in; as large as a phone's, so it has to shrink.
+	const picture = await page.screenshot({ type: 'png' });
+	await add.setInputFiles({ name: 'chat.png', mimeType: 'image/png', buffer: picture });
+	await expect(page.getByAltText('Your screenshot')).toBeVisible();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
+
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('minutes are not a distance');
+	const bubbles = page.locator('.chat .bubble');
+	await expect(bubbles).toHaveCount(4);
+	await expect(bubbles.nth(2).getByLabel('(hidden)')).toBeVisible();
+	await expect(bubbles.last()).toHaveText('I’m five minutes away');
+	await page.getByRole('button', { name: 'Put it on the home page' }).click();
+	await expect(page.getByRole('button', { name: 'Take it off the home page' })).toBeVisible();
+	const card = await page.locator('meta[property="og:image"]').getAttribute('content');
+	expect((await page.request.get(card!)).headers()['content-type']).toBe('image/jpeg');
+	await page.getByRole('button', { name: 'Delete it' }).click();
+	await expect(page).toHaveURL('/');
+});
+
+test('only the screenshot picked last can be sent', async ({ page }) => {
+	// The larger the picture, the longer it takes to open.
+	await page.addInitScript(() => {
+		const open = window.createImageBitmap;
+		window.createImageBitmap = async (file: ImageBitmapSource) => {
+			const image = await open(file);
+			await new Promise((resolve) => setTimeout(resolve, image.width));
+			return image;
+		};
+	});
+	await page.goto('/');
+	const picture = (width: number) =>
+		page.evaluate((width) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = width;
+			canvas.height = 100;
+			canvas.getContext('2d')!.fillRect(0, 0, width, 100);
+			return canvas.toDataURL().split(',')[1];
+		}, width);
+	const [wide, narrow] = await Promise.all([picture(1200), picture(300)]);
+	const pick = (data: string) =>
+		page.evaluate((data) => {
+			const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+			const clipboardData = new DataTransfer();
+			clipboardData.items.add(new File([bytes], 'chat.png', { type: 'image/png' }));
+			window.dispatchEvent(new ClipboardEvent('paste', { clipboardData }));
+		}, data);
+	const shown = page.getByAltText('Your screenshot');
+	const width = () => shown.evaluate((image: HTMLImageElement) => image.naturalWidth);
+
+	await pick(wide);
+	await pick(narrow);
+	await expect(shown).toBeVisible();
+	await page.waitForTimeout(1200);
+	expect(await width()).toBe(300);
+
+	// The old one is gone as soon as there's another.
+	await pick(wide);
+	await expect(shown).toBeHidden();
+	await expect(shown).toBeVisible();
+	expect(await width()).toBe(1200);
+});
+
 test('a browser that fails at making a video makes a picture', async ({ page }) => {
 	await page.addInitScript(() => {
 		VideoEncoder.prototype.encode = () => {
@@ -136,7 +208,7 @@ test('the list of another time stays after a reload and on the way back', async 
 	const jokes = page.locator('#wall li');
 	const ids = await page
 		.locator('#wall a')
-		.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)));
+		.evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname.slice(1)));
 	// Not the first ones, or they'd be first without anybody's nerds.
 	const [old, recent] = [ids[6], ids[7]];
 	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
@@ -148,23 +220,39 @@ test('the list of another time stays after a reload and on the way back', async 
 			($2, 'a', now() - interval '3 days')`,
 		[old, recent]
 	);
-	await database.end();
 	const first = (id: string) =>
 		expect(jokes.first().locator('a')).toHaveAttribute('href', `/${id}`);
 
 	await page.reload();
 	await first(old);
-	const since = page.getByLabel('Since when');
-	await since.selectOption('this week');
+	const since = page.locator('#wall h2 button');
+	const pick = async (time: string) => {
+		await since.click();
+		await page.getByRole('radiogroup', { name: 'Since when' }).getByText(time).click();
+	};
+	await pick('this week');
 	await first(recent);
 	await page.reload();
 	await first(recent);
 
+	// Without the page's script the glasses are a form, and going back would go to the same page.
+	await page.waitForLoadState('networkidle');
 	await jokes.first().click();
-	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await expect(page.getByRole('button', { name: 'Glasses are up' })).toContainText('2 nerds');
 	await page.goBack();
 	await first(recent);
-	await expect(since).toHaveValue('week');
+	await expect(jokes.first()).toContainText('2 nerds');
+	await expect(since).toHaveText('this week');
+
+	// A list that's loaded after that knows better.
+	await database.query(`insert into nerds (correction_id, visitor) values ($1, 'c')`, [recent]);
+	await database.end();
+	await pick('this month');
+	await expect(jokes.first()).toContainText('3 nerds');
+	await pick('this week');
+	await expect(since).toHaveText('this week');
+	await first(recent);
 
 	// On its way when they change their mind, or leave. The waits are for what shouldn't happen, and
 	// longer than the answer takes.
@@ -172,12 +260,12 @@ test('the list of another time stays after a reload and on the way back', async 
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await route.continue();
 	});
-	await since.selectOption('of all time');
-	await since.selectOption('this week');
+	await pick('of all time');
+	await pick('this week');
 	await page.waitForTimeout(700);
 	await first(recent);
-	await expect(since).toHaveValue('week');
-	await since.selectOption('of all time');
+	await expect(since).toHaveText('this week');
+	await pick('of all time');
 	await jokes.first().click();
 	await page.waitForTimeout(700);
 	await expect(page).toHaveURL(`/${recent}`);
@@ -185,14 +273,18 @@ test('the list of another time stays after a reload and on the way back', async 
 
 	// Without a connection it keeps what it had, and says so.
 	await page.route('**/wall?*', (route) => route.abort());
-	await since.selectOption('of all time');
+	await pick('of all time');
 	await expect(page.getByText('That list didn’t load')).toBeVisible();
-	await expect(since).toHaveValue('week');
+	await expect(since).toHaveText('this week');
 });
 
 test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
 	await page.goto('/');
-	const href = (await page.locator('#wall a').nth(1).getAttribute('href'))!;
+	// Not the attribute, which is another one before the page's script is there.
+	const href = await page
+		.locator('#wall a')
+		.nth(1)
+		.evaluate((link: HTMLAnchorElement) => link.pathname);
 	await page.route('**/*nerd', async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 700));
 		await route.continue();
@@ -245,6 +337,47 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	expect(asked).toEqual([href]);
 });
 
+test('a tap on the glasses that’s refused', async ({ page }) => {
+	await page.goto('/');
+	const joke = page.locator('#wall li').nth(2);
+	const before = await joke.innerText();
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*nerd', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.fulfill({
+			json: { type: 'failure', status: 429, data: '[{"problem":1},"Not today."]' }
+		});
+	});
+
+	// The list takes it back, also when the answer comes after they went back to it.
+	await joke.locator('a').click();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await page.goBack();
+	await expect(joke).not.toHaveText(before, { useInnerText: true });
+	await expect(joke).toHaveText(before, { useInnerText: true });
+
+	// The first one counts and the second doesn't: they stay up.
+	await joke.locator('a').click();
+	await page.unroute('**/*nerd');
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	const up = page.getByRole('button', { name: 'Glasses are up' });
+	await expect(up).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	await page.route('**/*nerd', (route) =>
+		route.fulfill({
+			json: { type: 'failure', status: 429, data: '[{"problem":1},"Not today."]' }
+		})
+	);
+	await up.click();
+	await expect(page.getByText('Not today.')).toBeVisible();
+	await expect(up).toBeVisible();
+	// As it was, for the next test.
+	await page.unroute('**/*nerd');
+	await up.click();
+	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.waitForLoadState('networkidle');
+});
+
 test('a problem on someone’s page comes back with what was typed', async ({ page }) => {
 	await page.goto('/');
 	await page.locator('#wall a').first().click();
@@ -280,9 +413,23 @@ test('a choice made while the page loads stays', async ({ page }) => {
 	});
 	await page.goto('/', { waitUntil: 'commit' });
 	await page.getByText('Roast').click();
+	await page.getByRole('button', { name: 'they' }).click();
+	await page.getByText('my sibling').click();
 	load();
 	await page.waitForLoadState('networkidle');
 	await expect(page.getByRole('radio', { name: 'Roast' })).toBeChecked();
+	await expect(page.getByRole('button', { name: 'my sibling' })).toBeVisible();
+
+	// With the keyboard: look around with the arrows, and Enter closes it instead of sending.
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'my sibling' }).press('Enter');
+	const people = page.getByRole('radiogroup', { name: 'Who said it' });
+	await expect(people.getByRole('radio', { name: 'my sibling' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(people).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(people).toBeHidden();
+	await expect(page.getByRole('button', { name: 'my boss' })).toBeVisible();
 });
 
 test.describe('without JavaScript', () => {

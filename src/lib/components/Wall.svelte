@@ -5,9 +5,11 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
+	import { seenNerds } from '#lib/seen-nerds.ts';
 	import type { WallPage } from '#lib/server/corrections.ts';
 	import { type Span, spans } from '#lib/spans.ts';
 	import Artwork from './Artwork.svelte';
+	import Chat from './Chat.svelte';
 	import Choice from './Choice.svelte';
 	import Glasses from './Glasses.svelte';
 	import Problem from './Problem.svelte';
@@ -30,6 +32,13 @@
 	let failed = $state(false);
 	let stuck = $state(false);
 	let opened = $state<string>();
+
+	/** Newer than what the visitor saw. An answer that's still on its way to them is set after this. */
+	function fresh(page: WallPage) {
+		for (const { id } of page.entries) seenNerds.delete(id);
+	}
+	// On the way back `first` gives way to the list as it was.
+	if (navigating.type !== 'popstate') untrack(() => fresh(first));
 
 	// Going back finds the list as it was, and the place in it. SvelteKit scrolls before the list has
 	// grown again, and restores on a reload too, when people want to see what's new.
@@ -74,8 +83,12 @@
 		if (loading || next === undefined) return;
 		const page = await load(span, next);
 		if (!page) return;
-		const known = new Set(entries.map((entry) => entry.id));
-		entries.push(...page.entries.filter((entry) => !known.has(entry.id)));
+		fresh(page);
+		for (const entry of page.entries) {
+			const known = entries.find(({ id }) => id === entry.id);
+			if (known) known.nerds = entry.nerds;
+			else entries.push(entry);
+		}
 		next = page.next;
 		pages++;
 	}
@@ -83,6 +96,7 @@
 	async function change(to: Span) {
 		const page = await load(to, 0);
 		if (page) {
+			fresh(page);
 			({ span, entries, next } = page);
 			pages = 0;
 			// For a reload, and for sending someone this list.
@@ -120,13 +134,14 @@
 	<form action="{resolve('/')}#wall">
 		<h2>
 			Most insufferable
-			<Choice name="top" label="Since when" options={labels} bind:value={picked} />
+			<Choice name="top" label="Since when?" options={labels} bind:value={picked} />
 		</h2>
 		<noscript><button class="link">Show</button></noscript>
 	</form>
 	{#if stuck}<Problem problem="That list didn’t load. Try again in a moment." />{/if}
 	<ol class={{ old: picked !== span }}>
 		{#each entries as entry (entry.id)}
+			{const nerds = $derived(seenNerds.get(entry.id) ?? entry.nerds)}
 			<li>
 				<a
 					href={resolve('/[id=correction]', { id: entry.id })}
@@ -134,11 +149,16 @@
 					onclick={() => (opened = entry.id)}
 				>
 					<span class="art"><Artwork id={entry.art} thumb travels={opened === entry.id} /></span>
-					<span class="bubble">{entry.claim}</span>
+					{#if entry.chat}
+						<!-- With the message before it, or an “ok” says nothing. -->
+						<span class="chat"><Chat lines={entry.chat.slice(-2)} small /></span>
+					{:else}
+						<span class="bubble">{entry.claim}</span>
+					{/if}
 					<span class="joke">{entry.correction}</span>
 					<span class="by">
 						{entry.expert}
-						{#if entry.nerds}<span class="nerds"><Glasses />{formatNerds(entry.nerds)}</span>{/if}
+						{#if nerds}<span class="nerds"><Glasses />{formatNerds(nerds)}</span>{/if}
 					</span>
 				</a>
 			</li>
@@ -218,6 +238,11 @@
 
 	li a:hover .art {
 		rotate: -3deg;
+	}
+
+	.chat {
+		display: grid;
+		gap: 0.3rem;
 	}
 
 	.bubble {
