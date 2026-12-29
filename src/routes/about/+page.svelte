@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { art, artIds } from '#lib/art.ts';
 	import Room from '#lib/components/Room.svelte';
+
+	// By credit, because two clips can come from one film.
+	const credits = new Map(artIds.map((id) => [art[id].credit, art[id].source]));
 </script>
 
 <svelte:head>
@@ -52,8 +55,8 @@
 		<h2>The art</h2>
 		<p>All of it is in the public domain, and none of these people agreed to this.</p>
 		<ul>
-			{#each artIds as id (id)}
-				<li><a href={art[id].source} rel="external">{art[id].credit}</a></li>
+			{#each credits as [credit, source] (credit)}
+				<li><a href={source} rel="external">{credit}</a></li>
 			{/each}
 		</ul>
 	</article>
