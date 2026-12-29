@@ -154,17 +154,25 @@ test('the list of another time stays after a reload and on the way back', async 
 
 	await page.reload();
 	await first(old);
-	const since = page.getByLabel('Since when');
-	await since.selectOption('this week');
+	const since = page.locator('#wall h2 button');
+	const pick = async (time: string) => {
+		await since.click();
+		await page.getByRole('radiogroup', { name: 'Since when' }).getByText(time).click();
+	};
+	await pick('this week');
 	await first(recent);
 	await page.reload();
 	await first(recent);
 
+	// Without the page's script the glasses are a form, and going back would go to the same page.
+	await page.waitForLoadState('networkidle');
 	await jokes.first().click();
-	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await expect(page.getByRole('button', { name: 'Glasses are up' })).toContainText('2 nerds');
 	await page.goBack();
 	await first(recent);
-	await expect(since).toHaveValue('week');
+	await expect(jokes.first()).toContainText('2 nerds');
+	await expect(since).toHaveText('this week');
 
 	// On its way when they change their mind, or leave. The waits are for what shouldn't happen, and
 	// longer than the answer takes.
@@ -172,12 +180,12 @@ test('the list of another time stays after a reload and on the way back', async 
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await route.continue();
 	});
-	await since.selectOption('of all time');
-	await since.selectOption('this week');
+	await pick('of all time');
+	await pick('this week');
 	await page.waitForTimeout(700);
 	await first(recent);
-	await expect(since).toHaveValue('week');
-	await since.selectOption('of all time');
+	await expect(since).toHaveText('this week');
+	await pick('of all time');
 	await jokes.first().click();
 	await page.waitForTimeout(700);
 	await expect(page).toHaveURL(`/${recent}`);
@@ -185,9 +193,9 @@ test('the list of another time stays after a reload and on the way back', async 
 
 	// Without a connection it keeps what it had, and says so.
 	await page.route('**/wall?*', (route) => route.abort());
-	await since.selectOption('of all time');
+	await pick('of all time');
 	await expect(page.getByText('That list didn’t load')).toBeVisible();
-	await expect(since).toHaveValue('week');
+	await expect(since).toHaveText('this week');
 });
 
 test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
@@ -280,9 +288,23 @@ test('a choice made while the page loads stays', async ({ page }) => {
 	});
 	await page.goto('/', { waitUntil: 'commit' });
 	await page.getByText('Roast').click();
+	await page.getByRole('button', { name: 'they' }).click();
+	await page.getByText('my sibling').click();
 	load();
 	await page.waitForLoadState('networkidle');
 	await expect(page.getByRole('radio', { name: 'Roast' })).toBeChecked();
+	await expect(page.getByRole('button', { name: 'my sibling' })).toBeVisible();
+
+	// With the keyboard: look around with the arrows, and Enter closes it instead of sending.
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'my sibling' }).press('Enter');
+	const people = page.getByRole('radiogroup', { name: 'Who said it' });
+	await expect(people.getByRole('radio', { name: 'my sibling' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(people).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(people).toBeHidden();
+	await expect(page.getByRole('button', { name: 'my boss' })).toBeVisible();
 });
 
 test.describe('without JavaScript', () => {

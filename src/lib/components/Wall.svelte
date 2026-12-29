@@ -5,6 +5,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
+	import { seenNerds } from '#lib/seen-nerds.ts';
 	import type { WallPage } from '#lib/server/corrections.ts';
 	import { type Span, spans } from '#lib/spans.ts';
 	import Artwork from './Artwork.svelte';
@@ -39,6 +40,7 @@
 		restore: async (saved) => {
 			if (navigating.type !== 'popstate') return;
 			({ span, entries, next, pages } = saved);
+			for (const entry of entries) entry.nerds = seenNerds.get(entry.id) ?? entry.nerds;
 			picked = span;
 			await tick();
 			scrollTo(0, saved.scroll);
@@ -120,7 +122,7 @@
 	<form action="{resolve('/')}#wall">
 		<h2>
 			Most insufferable
-			<Choice name="top" label="Since when" options={labels} bind:value={picked} />
+			<Choice name="top" label="Since when?" options={labels} bind:value={picked} />
 		</h2>
 		<noscript><button class="link">Show</button></noscript>
 	</form>

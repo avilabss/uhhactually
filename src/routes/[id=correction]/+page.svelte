@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { applyAction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
@@ -13,6 +13,7 @@
 	import Story from '#lib/components/Story.svelte';
 	import { isRare, RARE_ODDS, wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
+	import { seenNerds } from '#lib/seen-nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
 	import { turn } from '#lib/turn.ts';
 	import type { PageProps } from './$types';
@@ -20,7 +21,7 @@
 	let { data, form }: PageProps = $props();
 
 	let copied = $state(false);
-	/** What was just tapped, shown before the server has answered. */
+	/** What was tapped here, shown before the server has answered and true ever since. */
 	let tapped = $state<boolean>();
 	let taps = 0;
 	let cheers = $state(0);
@@ -29,6 +30,7 @@
 
 	const nerdy = $derived(tapped ?? data.nerds.mine);
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
+	$effect(() => void seenNerds.set(data.id, total));
 	const url = $derived(`${page.url.origin}/${data.id}`);
 	const sending = $derived(copied ? 'Link copied' : 'Send the link');
 	const title = $derived(`You’ve been corrected by ${data.expert}`);
@@ -66,12 +68,14 @@
 			tapped = !nerdy;
 			if (tapped) cheers++;
 			const done = await turn();
-			return async ({ update }) => {
+			return async ({ result }) => {
 				done();
 				// Only the last tap has the final say, and none has on a page the visitor went to since.
 				if (left || tap !== taps) return;
-				await update();
-				if (tap === taps) tapped = undefined;
+				if (result.type !== 'success') tapped = undefined;
+				// Not `update`, which also loads the page again: that gets in the way of someone who is
+				// already going back, and leaves them where they were.
+				await applyAction(result);
 			};
 		})}
 	>

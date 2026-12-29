@@ -87,7 +87,7 @@
 >
 	<svelte:element this={heading} class="question">
 		What did
-		<Choice name="who" label="Who said it" options={people} bind:value={who} />
+		<Choice name="who" label="Who said it?" options={people} bind:value={who} />
 		say this time?
 	</svelte:element>
 	<textarea
