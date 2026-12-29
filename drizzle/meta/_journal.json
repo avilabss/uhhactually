@@ -22,6 +22,13 @@
       "when": 1798544028692,
       "tag": "0002_no_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798557801813,
+      "tag": "0003_moving_pictures",
+      "breakpoints": true
     }
   ]
 }
