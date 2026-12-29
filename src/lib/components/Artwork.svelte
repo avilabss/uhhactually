@@ -12,7 +12,7 @@
 	};
 	let { id, thumb = false, glasses, travels = false }: Props = $props();
 
-	/** Everyone else gets the still, and so do browsers that can't read moving AVIF. */
+	/** Everyone else gets the still, and so do browsers that can't read AVIF at all. */
 	const MOVES = '(prefers-reduced-motion: no-preference)';
 
 	const piece: Piece = $derived(art[id]);

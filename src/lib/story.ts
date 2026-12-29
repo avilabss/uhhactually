@@ -1,3 +1,4 @@
+// Not MediaRecorder: that films in real time, and in Firefox only makes WebM, which Instagram refuses.
 import {
 	BlobSource,
 	BufferTarget,
@@ -21,13 +22,26 @@ export type Told = { claim: string; correction: string; expert: Expert; art: Art
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
-/** The apps put their own buttons and names above and below this, so nothing goes there. */
+/** The apps put their own buttons and names above and below this. By eye, with room to spare. */
 const TOP = 250;
 const BOTTOM = HEIGHT - 340;
 
 const INK = '#2b0f1b';
+/** The page's `--mark`. */
 const GOLD = '#ffc53d';
+
+// The sizes, gaps and times here and below were set by eye, to look like the page.
 const MOULDING = 32;
+/** The site's address, with the gap below it. */
+const ADDRESS = 90;
+/** Around the claim, above and below together. */
+const BUBBLE = 50;
+const ABOVE_FRAME = 40;
+const BELOW_FRAME = 50;
+/** Around the joke, above and below together, with the expert's name. */
+const LABEL = 120;
+/** From the nail down to the frame. */
+const NAIL = 120;
 /** Of the letter size, from one line to the next. */
 const LINE = 1.14;
 const QUALITY = new Quality('high');
@@ -137,14 +151,16 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		frame = side;
 		said = wrap(ctx, claim, sans, Math.min(56, size), 800);
 		joke = wrap(ctx, correction, serif, size, 820);
-		// The address, the claim's bubble, the frame and the label, with the gaps that draw() leaves.
-		height = 90 + said.height + 50 + 40 + frame + 50 + joke.height + 120;
+		height =
+			ADDRESS + said.height + BUBBLE + ABOVE_FRAME + frame + BELOW_FRAME + joke.height + LABEL;
 		if (height <= BOTTOM - TOP) break;
 	}
 	const top = TOP + Math.max(0, (BOTTOM - TOP - height) / 2);
 
+	// The claim gets its reading time, but nobody waits more than about four seconds for the joke.
 	const jokeAt = 0.9 + Math.min(3, countWords(claim) * READING);
 	const spoken = jokeAt + wordDelay(correction.split(' ').length);
+	// A second more than reading takes, before it starts over.
 	const duration = Math.ceil(spoken + countWords(correction) * READING + 1);
 
 	function draw(time: number, picture: CanvasImageSource, ratio: number) {
@@ -160,13 +176,13 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		ctx.font = serif.replace('$', '58px');
 		ctx.fillStyle = GOLD;
 		ctx.fillText('uhhactually.com', WIDTH / 2, y + 30);
-		y += 90;
+		y += ADDRESS;
 
 		// The claim, as in the chat it came from. There from the first frame, which apps show as the cover.
 		const bubble = {
 			x: (WIDTH - said.width) / 2 - 40,
 			width: said.width + 80,
-			height: said.height + 50
+			height: said.height + BUBBLE
 		};
 		ctx.fillStyle = '#fff';
 		ctx.beginPath();
@@ -175,15 +191,15 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 		ctx.fillStyle = INK;
 		ctx.font = sans.replace('$', `${said.size}px`);
 		said.lines.forEach((line, index) =>
-			ctx.fillText(line, WIDTH / 2, y + 25 + (index + 0.5) * said.size * LINE)
+			ctx.fillText(line, WIDTH / 2, y + BUBBLE / 2 + (index + 0.5) * said.size * LINE)
 		);
-		y += bubble.height + 40;
+		y += bubble.height + ABOVE_FRAME;
 
 		// The frame hangs from a nail above it.
 		ctx.save();
-		ctx.translate(WIDTH / 2, y - 120);
+		ctx.translate(WIDTH / 2, y - NAIL);
 		ctx.rotate((swing(time - 0.2) * Math.PI) / 180);
-		ctx.translate(-frame / 2, 120);
+		ctx.translate(-frame / 2, NAIL);
 		const gilding = ctx.createLinearGradient(0, 0, frame, frame);
 		for (const [stop, colour] of [
 			[0, '#f6dc8c'],
@@ -224,10 +240,10 @@ async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert,
 			}
 		}
 		ctx.restore();
-		y += frame + 50;
+		y += frame + BELOW_FRAME;
 
 		// The label, and on it the joke, word by word.
-		const label = { x: 80, width: WIDTH - 160, height: joke.height + 120 };
+		const label = { x: 80, width: WIDTH - 160, height: joke.height + LABEL };
 		ctx.globalAlpha = between(jokeAt - 0.4, jokeAt - 0.15, time);
 		ctx.fillStyle = '#fff';
 		ctx.fillRect(label.x, y, label.width, label.height);

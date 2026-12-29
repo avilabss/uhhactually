@@ -37,6 +37,7 @@ avif scale=480:-1 34 "$art.avif"
 avif crop=ih*4/5:ih,scale=160:200,fps=8 38 "$art-thumb.avif"
 
 # For the story, which is drawn in a canvas: every browser that can make films can read this one.
+# Smaller than it's drawn there, which old film doesn't show, to keep it near 250 kB.
 run -i "$loop" -vf scale=576:-1 -c:v libx264 -crf 27 -preset veryslow -movflags +faststart "$art-story.mp4"
 
 # The first frame stands in while it loads, for less motion, and in the preview pictures.

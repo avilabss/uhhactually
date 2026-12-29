@@ -61,8 +61,8 @@
 
 		<h2>The art</h2>
 		<p>
-			All of it is in the public domain: old paintings, silent films, and films the American
-			government made to teach people things. None of these people agreed to this.
+			Old paintings and silent films in the public domain, and films made by or for the American
+			government to teach people things. None of these people agreed to this.
 		</p>
 		<ul>
 			{#each credits as [credit, source] (credit)}

@@ -139,8 +139,8 @@
 	.who {
 		position: relative;
 		display: inline-block;
-		border-bottom: 0.09em solid #ffc53d;
-		color: #ffc53d;
+		border-bottom: 0.09em solid var(--mark);
+		color: var(--mark);
 		white-space: nowrap;
 	}
 

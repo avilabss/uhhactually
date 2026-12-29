@@ -211,7 +211,7 @@
 	.label .rare {
 		padding: 0.3rem 0.7rem;
 		border-radius: 6px;
-		background: linear-gradient(100deg, #ffc53d 35%, #fff3cc 50%, #ffc53d 65%) 100% 0 / 300%;
+		background: linear-gradient(100deg, var(--mark) 35%, #fff3cc 50%, var(--mark) 65%) 100% 0 / 300%;
 		font-weight: 800;
 		animation: glint 3.5s 2s infinite;
 	}
@@ -299,7 +299,7 @@
 		position: absolute;
 		left: calc(50% - 22px);
 		top: 0.8rem;
-		color: #ffc53d;
+		color: var(--mark);
 		filter: drop-shadow(0 0 1px #14060c) drop-shadow(0 0 1px #14060c);
 		animation: cheer 1.1s calc(var(--away) * 30ms) cubic-bezier(0.15, 0.7, 0.4, 1) both;
 	}

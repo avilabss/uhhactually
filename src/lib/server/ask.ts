@@ -54,6 +54,7 @@ export async function ask(event: RequestEvent, claim: string, level: Level, who:
 
 	const { kind, correction, mood, otherMood } = verdict;
 	if (kind !== 'joke') return { aside: correction };
+	// The AI only names common experts; for a rare one its choice doesn't matter.
 	const expert = as ?? verdict.expert;
 
 	const id = await create(db, {
