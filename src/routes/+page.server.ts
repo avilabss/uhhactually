@@ -24,8 +24,14 @@ const form = z.object({
 
 export const actions: Actions = {
 	default: async (event) => {
-		const parsed = form.safeParse(Object.fromEntries(await event.request.formData()));
-		if (!parsed.success) return fail(400, { problem: parsed.error.issues[0].message });
+		const sent = Object.fromEntries(await event.request.formData());
+		const parsed = form.safeParse(sent);
+		if (!parsed.success)
+			return fail(400, {
+				claim: String(sent.claim ?? ''),
+				level: form.shape.level.safeParse(sent.level).data,
+				problem: parsed.error.issues[0].message
+			});
 		return ask(event, parsed.data.claim, parsed.data.level);
 	}
 };

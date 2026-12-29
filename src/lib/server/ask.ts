@@ -17,11 +17,13 @@ export async function ask(event: RequestEvent, claim: string, level: Level) {
 	if (admitted === 'address')
 		return fail(429, {
 			claim,
+			level,
 			problem: `That’s your ${PER_ADDRESS.correct} corrections for today. Uhh, actually, most people stop at two.`
 		});
 	if (admitted === 'site')
 		return fail(503, {
 			claim,
+			level,
 			problem: 'The experts have corrected enough people for one day. They’ll be back tomorrow.',
 			favourite: await anyFromWall(db)
 		});
@@ -34,6 +36,7 @@ export async function ask(event: RequestEvent, claim: string, level: Level) {
 		console.error(`No correction from the AI: ${cause}`);
 		return fail(502, {
 			claim,
+			level,
 			problem: 'The expert stormed off mid-sentence. Try again in a moment.',
 			favourite: await anyFromWall(db)
 		});

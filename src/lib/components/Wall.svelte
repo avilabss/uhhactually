@@ -1,33 +1,38 @@
-<script lang="ts" module>
-	import type { WallPage } from '#lib/server/corrections.ts';
-
-	/** The list as it was when someone opened a correction, so that going back finds their place. */
-	let left: (WallPage & { pages: number }) | undefined;
-</script>
-
 <script lang="ts">
+	import { snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { experts } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
+	import type { WallPage } from '#lib/server/corrections.ts';
 	import Artwork from './Artwork.svelte';
 	import Glasses from './Glasses.svelte';
 
 	/** The corrections everyone can see: a page of them, and more as you scroll. */
 	let { first }: { first: WallPage } = $props();
 
-	/** After this many it waits to be asked, or nobody would ever reach the fine print. */
+	/** After this many more it waits to be asked, or nobody would ever reach the fine print. */
 	const PAGES_BY_ITSELF = 5;
 
-	const start =
-		navigating.type === 'popstate' && left ? left : untrack(() => ({ ...first, pages: 0 }));
-	let entries = $state(start.entries);
-	let next = $state(start.next);
-	let pages = $state(start.pages);
+	let { entries, next } = $state(untrack(() => ({ ...first })));
+	let pages = $state(0);
 	let loading = $state(false);
 	let failed = $state(false);
 	let opened = $state<string>();
+
+	// Going back finds the list as it was, and the place in it. SvelteKit scrolls before the list has
+	// grown again, and restores on a reload too, when people want to see what's new.
+	snapshot({
+		id: 'wall',
+		capture: () => ({ entries: $state.snapshot(entries), next, pages, scroll: scrollY }),
+		restore: async (saved) => {
+			if (navigating.type !== 'popstate') return;
+			({ entries, next, pages } = saved);
+			await tick();
+			scrollTo(0, saved.scroll);
+		}
+	});
 
 	async function more() {
 		if (loading || next === undefined) return;
@@ -68,10 +73,7 @@
 				<a
 					href={resolve('/[id=correction]', { id: entry.id })}
 					style:--wall={experts[entry.expert].wall}
-					onclick={() => {
-						opened = entry.id;
-						left = $state.snapshot({ entries, next, pages });
-					}}
+					onclick={() => (opened = entry.id)}
 				>
 					<span class="art"><Artwork id={entry.art} thumb travels={opened === entry.id} /></span>
 					<span class="bubble">{entry.claim}</span>

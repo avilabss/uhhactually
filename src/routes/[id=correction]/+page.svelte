@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { onDestroy } from 'svelte';
 	import { art } from '#lib/art.ts';
 	import Artwork from '#lib/components/Artwork.svelte';
 	import Ask from '#lib/components/Ask.svelte';
@@ -12,6 +13,7 @@
 	import { experts } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
+	import { turn } from '#lib/turn.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -19,7 +21,10 @@
 	let copied = $state(false);
 	/** What was just tapped, shown before the server has answered. */
 	let tapped = $state<boolean>();
+	let taps = 0;
 	let cheers = $state(0);
+	let left = false;
+	onDestroy(() => (left = true));
 
 	const nerdy = $derived(tapped ?? data.nerds.mine);
 	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
@@ -54,12 +59,17 @@
 		class="piece"
 		method="POST"
 		action="?/nerd"
-		{@attach enhance(() => {
+		{@attach enhance(async () => {
+			const tap = ++taps;
 			tapped = !nerdy;
 			if (tapped) cheers++;
+			const done = await turn();
 			return async ({ update }) => {
+				done();
+				// Only the last tap has the final say, and none has on a page the visitor went to since.
+				if (left || tap !== taps) return;
 				await update();
-				tapped = undefined;
+				if (tap === taps) tapped = undefined;
 			};
 		})}
 	>
@@ -126,7 +136,7 @@
 						: 'Right now, only people with the link can see it.'}
 				</p>
 			</form>
-			<a class="button quiet" href={resolve('/')}>Correct someone else</a>
+			<a class="button" href={resolve('/')}>Correct someone else</a>
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
 			<Ask label="Correct someone" />

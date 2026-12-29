@@ -1,5 +1,8 @@
 <script lang="ts">
-	/** Arrives with timing: “Uhh, actually,” first, a pause, then the rest word by word. */
+	/**
+	 * Arrives with timing: “Uhh, actually,” once the picture hangs, a pause, then the rest word by
+	 * word. In seconds, set by eye: a little faster than people read, so nobody waits for a word.
+	 */
 	let { text }: { text: string } = $props();
 
 	const words = $derived(text.split(' '));

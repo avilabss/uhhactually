@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { onDestroy } from 'svelte';
 	import { CLAIM_MAX, type Level, levels } from '#lib/levels.ts';
+	import { turn } from '#lib/turn.ts';
 	import Consulting from './Consulting.svelte';
 	import Problem from './Problem.svelte';
 
@@ -24,8 +26,12 @@
 	let placeholder = $state(examples[0]);
 	let box: HTMLTextAreaElement;
 	let asking = $state<string>();
+	let left = false;
+	onDestroy(() => (left = true));
 
-	// Types one example after the other until there's something better in the box.
+	// Types one example after the other until there's something better in the box. In milliseconds:
+	// a letter takes about as long as on a phone, erasing is quicker, and a full line stays long
+	// enough to read twice.
 	$effect(() => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		let example = 0;
@@ -54,11 +60,15 @@
 <form
 	method="POST"
 	action={resolve('/')}
-	{@attach enhance(({ formData }) => {
+	{@attach enhance(async ({ formData }) => {
 		asking = String(formData.get('claim'));
 		// Puts a phone's keyboard away, which would cover half of the show.
 		box.blur();
+		const done = await turn();
 		return async ({ update }) => {
+			done();
+			// They went somewhere else meanwhile; don't pull them back.
+			if (left) return;
 			await update({ reset: false });
 			asking = undefined;
 		};

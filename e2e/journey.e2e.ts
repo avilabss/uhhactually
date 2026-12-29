@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { Client } from 'pg';
 
 async function say(page: Page, claim: string) {
@@ -78,20 +78,67 @@ test('a correction that’s taken down goes, with its picture', async ({ page, b
 });
 
 test('the wall grows as you scroll, and is still there when you come back', async ({ page }) => {
-	await page.goto('/');
+	// The site comes with 26, and pages are 8.
 	const jokes = page.locator('#wall li');
-	expect(await jokes.count()).toBeLessThan(26);
-	await expect(async () => {
-		await page.mouse.wheel(0, 2000);
-		expect(await jokes.count()).toBeGreaterThanOrEqual(26);
-	}).toPass();
-	await expect(page.getByRole('link', { name: 'More of these' })).toHaveCount(0);
+	const scrollToAll = () =>
+		expect(async () => {
+			await page.mouse.wheel(0, 2000);
+			expect(await jokes.count()).toBeGreaterThanOrEqual(26);
+		}).toPass();
+	const open = async (joke: Locator) => {
+		await joke.click();
+		await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	};
 
-	const last = jokes.nth(25);
-	await last.click();
-	await expect(page.getByRole('heading', { level: 1 })).toContainText('Uhh, actually');
+	await page.goto('/');
+	expect(await jokes.count()).toBeLessThan(26);
+	await scrollToAll();
+	await expect(page.getByRole('link', { name: 'More of these' })).toHaveCount(0);
+	const last = await jokes.nth(25).locator('.bubble').textContent();
+	await open(jokes.nth(25));
+
+	// A second visit in between has a list of its own.
+	await page.getByRole('link', { name: 'uhhactually, home' }).click();
+	await open(jokes.first());
 	await page.goBack();
-	await expect(last).toBeInViewport();
+	await expect(jokes.first()).toBeInViewport();
+	await page.goBack();
+	await page.goBack();
+	await expect(jokes.filter({ hasText: last! })).toBeInViewport();
+});
+
+test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
+	await page.goto('/');
+	const href = (await page.locator('#wall a').nth(1).getAttribute('href'))!;
+	await page.route('**/*nerd', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.continue();
+	});
+
+	// Up and down again, faster than the first answer.
+	await page.goto(href);
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.waitForLoadState('networkidle');
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+
+	// What a new visitor makes right after a first like is theirs.
+	await context.clearCookies();
+	await page.reload();
+	await page.getByRole('button', { name: 'Push up glasses' }).click();
+	await page.getByRole('textbox').fill('I’m five minutes away');
+	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('button', { name: 'Delete it' })).toBeVisible();
+
+	// And it doesn't call anyone back who has moved on.
+	await page.goto(href);
+	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.getByRole('link', { name: 'uhhactually, home' }).click();
+	await page.waitForLoadState('networkidle');
+	await expect(page).toHaveURL('/');
 });
 
 test('a problem on someone’s page comes back with what was typed', async ({ page }) => {
@@ -99,9 +146,11 @@ test('a problem on someone’s page comes back with what was typed', async ({ pa
 	await page.locator('#wall a').first().click();
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
 	await page.getByRole('textbox').fill('break the expert');
+	await page.getByText('Gentle').click();
 	await page.getByRole('button', { name: 'Correct someone' }).click();
 	await expect(page.getByRole('alert')).toContainText('stormed off');
 	await expect(page.getByRole('textbox')).toHaveValue('break the expert');
+	await expect(page.getByRole('radio', { name: 'Gentle' })).toBeChecked();
 });
 
 test('something sad gets a kind answer and no page', async ({ page }) => {

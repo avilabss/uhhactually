@@ -13,6 +13,8 @@
 	const expert = $derived(queue[turn % queue.length]);
 
 	$effect(() => {
+		// One expert is enough for people who asked for less movement.
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		// Long enough to read the line, so three or four of them pass.
 		const timer = setInterval(() => turn++, 1200);
 		return () => clearInterval(timer);

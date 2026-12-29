@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Artwork from '#lib/components/Artwork.svelte';
 	import Ask from '#lib/components/Ask.svelte';
 	import Room from '#lib/components/Room.svelte';
@@ -9,7 +10,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	let level = $state<Level>('smug');
+	let level = $state<Level>(untrack(() => form?.level) ?? 'smug');
 	const description =
 		'Paste something a friend said. An expert will correct it: technically true, completely beside the point.';
 </script>
