@@ -1,0 +1,117 @@
+import { and, count, desc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { nanoid } from 'nanoid';
+import type { Database } from './db/index.ts';
+import { corrections, nerds, reports } from './db/schema.ts';
+
+/** Enough people that one with a grudge can't take a joke down, few enough to act fast. */
+export const REPORTS_TO_HIDE = 3;
+/** A few screens on a phone. */
+const WALL_PAGE = 8;
+
+const visible = isNull(corrections.hiddenAt);
+const onWall = and(visible, isNotNull(corrections.publishedAt));
+
+export async function create(
+	db: Database,
+	values: Omit<typeof corrections.$inferInsert, 'id' | 'createdAt' | 'publishedAt' | 'hiddenAt'>
+) {
+	// 10 characters is 60 bits: a link nobody finds by guessing.
+	const id = nanoid(10);
+	await db.insert(corrections).values({ ...values, id });
+	return id;
+}
+
+/** One that was taken down is still there for its owner, who may want to delete it. */
+export async function find(db: Database, id: string, viewer?: string) {
+	const [row] = await db
+		.select()
+		.from(corrections)
+		.where(
+			and(eq(corrections.id, id), viewer ? or(visible, eq(corrections.owner, viewer)) : visible)
+		);
+	return row;
+}
+
+export async function nerdsOf(db: Database, id: string, visitor: string | undefined) {
+	const [row] = await db
+		.select({
+			total: count(),
+			mine: sql<boolean>`coalesce(bool_or(${nerds.visitor} = ${visitor ?? ''}), false)`
+		})
+		.from(nerds)
+		.where(eq(nerds.correctionId, id));
+	return row;
+}
+
+export async function setNerd(db: Database, id: string, visitor: string, on: boolean) {
+	if (on) await db.insert(nerds).values({ correctionId: id, visitor }).onConflictDoNothing();
+	else await db.delete(nerds).where(and(eq(nerds.correctionId, id), eq(nerds.visitor, visitor)));
+}
+
+export async function setPublished(db: Database, id: string, owner: string, on: boolean) {
+	await db
+		.update(corrections)
+		.set({ publishedAt: on ? new Date() : null })
+		.where(and(eq(corrections.id, id), eq(corrections.owner, owner)));
+}
+
+export async function remove(db: Database, id: string, owner: string) {
+	await db.delete(corrections).where(and(eq(corrections.id, id), eq(corrections.owner, owner)));
+}
+
+export async function report(db: Database, id: string, reporter: string) {
+	await db.insert(reports).values({ correctionId: id, reporter }).onConflictDoNothing();
+	const [{ total }] = await db
+		.select({ total: count() })
+		.from(reports)
+		.where(eq(reports.correctionId, id));
+	if (total < REPORTS_TO_HIDE) return;
+	// The ones the site came with have no owner and were read before they went in.
+	await db
+		.update(corrections)
+		.set({ hiddenAt: new Date() })
+		.where(and(eq(corrections.id, id), isNotNull(corrections.owner), visible));
+}
+
+/**
+ * Most nerds in the last day first; a quiet day falls back to the all-time favourites. The order
+ * moves while people read, so the next page can repeat one from the last.
+ */
+export async function wall(db: Database, from = 0) {
+	const total = count(nerds.visitor);
+	const today = sql`count(*) filter (where ${gt(nerds.at, sql`now() - interval '1 day'`)})`;
+	const rows = await db
+		.select({
+			id: corrections.id,
+			claim: corrections.claim,
+			correction: corrections.correction,
+			expert: corrections.expert,
+			art: corrections.art,
+			nerds: total
+		})
+		.from(corrections)
+		.leftJoin(nerds, eq(nerds.correctionId, corrections.id))
+		.where(onWall)
+		.groupBy(corrections.id)
+		.orderBy(desc(today), desc(total), desc(corrections.publishedAt), corrections.id)
+		.offset(from)
+		// One more than a page, to know whether there's another.
+		.limit(WALL_PAGE + 1);
+	return {
+		entries: rows.slice(0, WALL_PAGE),
+		next: rows.length > WALL_PAGE ? from + WALL_PAGE : undefined
+	};
+}
+
+export type WallPage = Awaited<ReturnType<typeof wall>>;
+
+/** One from the wall, for when the experts can't answer. */
+export async function anyFromWall(db: Database) {
+	const [row] = await db
+		.select({ id: corrections.id })
+		.from(corrections)
+		.where(onWall)
+		.orderBy(sql`random()`)
+		.limit(1);
+	return row?.id;
+}

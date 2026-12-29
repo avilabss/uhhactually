@@ -1,0 +1,87 @@
+<script lang="ts">
+	import { art, artIds } from '#lib/art.ts';
+	import Room from '#lib/components/Room.svelte';
+
+	// By credit, because two clips can come from one film.
+	const credits = new Map(artIds.map((id) => [art[id].credit, art[id].source]));
+</script>
+
+<svelte:head>
+	<title>How uhhactually works</title>
+	<meta
+		name="description"
+		content="Who the experts are, what happens to what you type, and the art."
+	/>
+</svelte:head>
+
+<Room>
+	<article>
+		<h1>The fine print, which you will read</h1>
+
+		<h2>The experts</h2>
+		<p>
+			They’re an AI, Claude, with twelve hats. The pedantry is meant to be true, but it’s written
+			for laughs: don’t settle a real argument with it, and never a medical one. The marks on the
+			report card are made up.
+		</p>
+
+		<h2>What happens to what you type</h2>
+		<ul>
+			<li>It goes to Anthropic, through Vercel, to be corrected.</li>
+			<li>A correction gets a link that can’t be guessed. Whoever has the link can see it.</li>
+			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
+			<li>You can delete it, from the browser you made it in.</li>
+			<li>
+				If you tell us something sad, you get a kind answer, and we don’t keep what you wrote.
+			</li>
+			<li>
+				The preview picture is drawn on our server. If the claim has emoji, or letters our fonts
+				don’t have, it fetches those from Google Fonts and jsDelivr.
+			</li>
+			<li>
+				One cookie remembers which corrections are yours, from the first one you make or like. For
+				the daily limits we keep a scrambled form of your IP address for a day; with a report, for
+				as long as the correction exists.
+			</li>
+		</ul>
+
+		<h2>If one is about you</h2>
+		<p>
+			Open it and choose “Report it”: after a few reports it comes down by itself. Or send the link
+			to
+			<a href="mailto:contact@avilabs.net">contact@avilabs.net</a>, and a person takes it down.
+		</p>
+
+		<h2>The art</h2>
+		<p>All of it is in the public domain, and none of these people agreed to this.</p>
+		<ul>
+			{#each credits as [credit, source] (credit)}
+				<li><a href={source} rel="external">{credit}</a></li>
+			{/each}
+		</ul>
+	</article>
+</Room>
+
+<style>
+	article {
+		max-width: 38rem;
+	}
+
+	h1 {
+		font-size: 2.75rem;
+	}
+
+	h2 {
+		margin: 1.8rem 0 0.5rem;
+		font-size: 1.5rem;
+	}
+
+	ul {
+		margin: 0;
+		padding-left: 1.2rem;
+	}
+
+	li {
+		margin-bottom: 0.35rem;
+	}
+</style>

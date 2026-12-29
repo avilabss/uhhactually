@@ -1,0 +1,339 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { onDestroy } from 'svelte';
+	import { art } from '#lib/art.ts';
+	import Artwork from '#lib/components/Artwork.svelte';
+	import Ask from '#lib/components/Ask.svelte';
+	import Glasses from '#lib/components/Glasses.svelte';
+	import Joke from '#lib/components/Joke.svelte';
+	import Problem from '#lib/components/Problem.svelte';
+	import Room from '#lib/components/Room.svelte';
+	import { experts } from '#lib/experts.ts';
+	import { formatNerds } from '#lib/nerds.ts';
+	import { reportCard } from '#lib/report-card.ts';
+	import { turn } from '#lib/turn.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	let copied = $state(false);
+	/** What was just tapped, shown before the server has answered. */
+	let tapped = $state<boolean>();
+	let taps = 0;
+	let cheers = $state(0);
+	let left = false;
+	onDestroy(() => (left = true));
+
+	const nerdy = $derived(tapped ?? data.nerds.mine);
+	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
+	const url = $derived(`${page.url.origin}/${data.id}`);
+	const title = $derived(`You’ve been corrected by ${data.expert}`);
+
+	async function send() {
+		if (navigator.share) {
+			// Rejects when the person closes the share sheet, which is their right.
+			await navigator.share({ title, url }).catch(() => {});
+			return;
+		}
+		await navigator.clipboard.writeText(url);
+		copied = true;
+	}
+</script>
+
+<svelte:head>
+	<title>“{data.claim}” Uhh, actually…</title>
+	<meta property="og:title" content={title} />
+	<meta property="og:description" content="“{data.claim}”" />
+	<meta property="og:url" content={url} />
+	<meta property="og:image" content="{url}/card.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
+	{#if !data.published || data.takenDown}<meta name="robots" content="noindex" />{/if}
+</svelte:head>
+
+<Room wall={experts[data.expert].wall}>
+	<form
+		class="piece"
+		method="POST"
+		action="?/nerd"
+		{@attach enhance(async () => {
+			const tap = ++taps;
+			tapped = !nerdy;
+			if (tapped) cheers++;
+			const done = await turn();
+			return async ({ update }) => {
+				done();
+				// Only the last tap has the final say, and none has on a page the visitor went to since.
+				if (left || tap !== taps) return;
+				await update();
+				if (tap === taps) tapped = undefined;
+			};
+		})}
+	>
+		<p class="bubble claim">{data.claim}</p>
+		<!-- The glasses are on the painting, so that's where people will tap. The button below does
+		     the same for the keyboard and for screen readers. -->
+		<button
+			class="art"
+			name="on"
+			value={String(!nerdy)}
+			tabindex="-1"
+			aria-label="Push up the glasses on the painting"
+			disabled={data.takenDown}
+		>
+			<Artwork id={data.art} glasses={nerdy ? 'up' : 'slipped'} travels />
+		</button>
+		<div class="label">
+			<Joke text={data.correction} />
+			<p><strong>{data.expert}</strong><br />{art[data.art].credit}</p>
+			<table>
+				<tbody>
+					{#each reportCard(data.id) as [subject, mark] (subject)}
+						<tr><th scope="row">{subject}</th><td>{mark}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		{#if !data.takenDown}
+			<div class="wide">
+				<button class="button nerd" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
+					<Glasses />
+					<span>{nerdy ? 'Glasses pushed up' : 'Push up glasses'}</span>
+					<span class="count">{total ? formatNerds(total) : 'Be the first nerd'}</span>
+				</button>
+				{#key cheers}
+					{#if cheers}
+						<span class="cheer" aria-hidden="true">
+							{#each { length: 7 }, index (index)}<i style:--index={index}>
+									<Glasses />
+								</i>{/each}
+						</span>
+					{/if}
+				{/key}
+			</div>
+		{/if}
+	</form>
+
+	{#if form?.problem}<Problem problem={form.problem} />{/if}
+
+	<section>
+		{#if data.takenDown}
+			<h2>People reported this one, so it was taken down.</h2>
+			<p>Only you can still open it, to delete it.</p>
+		{:else if data.mine}
+			<h2>Now make them see it.</h2>
+			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
+			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
+				<button class="button quiet" name="on" value={String(!data.published)}>
+					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
+				</button>
+				<p>
+					{data.published
+						? 'Everyone can see this one now.'
+						: 'Right now, only people with the link can see it.'}
+				</p>
+			</form>
+			<a class="button" href={resolve('/')}>Correct someone else</a>
+		{:else}
+			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
+			<Ask label="Correct someone" />
+		{/if}
+
+		<div class="small">
+			{#if data.mine}
+				<form method="POST" action="?/remove" {@attach enhance()}>
+					<button class="link">Delete it</button>
+				</form>
+			{:else if form?.reported}
+				<p role="status">Reported. A few of those and it comes down.</p>
+			{:else if data.reportable}
+				<form method="POST" action="?/report" {@attach enhance()}>
+					<button class="link">Report it</button>
+				</form>
+			{/if}
+		</div>
+	</section>
+</Room>
+
+<style>
+	.piece {
+		display: grid;
+		gap: 1.2rem;
+	}
+
+	.claim {
+		transform-origin: 0 100%;
+		animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+	}
+
+	@keyframes pop {
+		from {
+			opacity: 0;
+			transform: scale(0.6);
+		}
+	}
+
+	.art {
+		display: block;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		text-align: inherit;
+		transform-origin: 50% -3rem;
+		animation: swing 1.4s 0.1s ease-out;
+	}
+
+	.label {
+		padding: 1.15rem;
+		background: #fff;
+		box-shadow: 0 5px 0 -1px rgb(0 0 0 / 0.3);
+		color: var(--ink);
+	}
+
+	.label p {
+		margin: 0.9rem 0;
+	}
+
+	strong {
+		font-weight: 800;
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	th,
+	td {
+		padding: 0.2rem 0;
+		font-weight: 500;
+		text-align: left;
+	}
+
+	td {
+		font-weight: 800;
+		font-variant-numeric: lining-nums tabular-nums;
+		text-align: right;
+	}
+
+	.wide {
+		position: relative;
+	}
+
+	.nerd {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	/* Once the joke has landed, a nudge to show that this can be pressed. */
+	.nerd[aria-pressed='false'] {
+		animation: nudge 0.6s 4s;
+	}
+
+	@keyframes nudge {
+		25% {
+			transform: translateY(-6px) rotate(-1.2deg);
+		}
+		55% {
+			transform: translateY(2px) rotate(0.8deg);
+		}
+	}
+
+	.nerd > :global(svg) {
+		transform: translateY(5px) rotate(8deg);
+		transition: transform 0.35s cubic-bezier(0.3, 1.9, 0.5, 1);
+	}
+
+	.nerd[aria-pressed='true'] > :global(svg) {
+		transform: translateY(-3px);
+	}
+
+	.count {
+		margin-left: auto;
+		font-size: 1.05rem;
+		font-weight: 700;
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+
+	.cheer {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	.cheer i {
+		/* Seven glasses, so the fourth (3) is in the middle. They fan out from the button in an arc
+		   about as wide as a phone, the middle ones first and highest; sizes set by eye. */
+		--side: calc(var(--index) - 3);
+		--away: max(var(--side), -1 * var(--side));
+		position: absolute;
+		left: calc(50% - 22px);
+		top: 0.8rem;
+		color: #ffc53d;
+		filter: drop-shadow(0 0 1px #14060c) drop-shadow(0 0 1px #14060c);
+		animation: cheer 1.1s calc(var(--away) * 30ms) cubic-bezier(0.15, 0.7, 0.4, 1) both;
+	}
+
+	@keyframes cheer {
+		from {
+			opacity: 1;
+			transform: scale(0.5);
+		}
+		60% {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+			transform: translate(
+					calc(var(--side) * 3rem),
+					calc(var(--side) * var(--side) * 0.7rem - 12rem)
+				)
+				rotate(calc(var(--side) * 22deg));
+		}
+	}
+
+	section {
+		margin-top: 2.2rem;
+	}
+
+	section h2 {
+		margin-bottom: 0.9rem;
+	}
+
+	.publish {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0.8rem 0 1.1rem;
+	}
+
+	.small {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 0.9rem;
+	}
+
+	/* On a phone, five lines of joke have to fit on the screen without scrolling. */
+	@media (width < 44rem) {
+		.piece {
+			--art-ratio: 5 / 4;
+		}
+	}
+
+	@media (min-width: 44rem) {
+		.piece {
+			grid-template-columns: 18rem 1fr;
+			gap: 1.4rem 2.2rem;
+			align-items: start;
+		}
+
+		.claim,
+		.wide {
+			grid-column: 1 / -1;
+		}
+	}
+</style>
