@@ -26,20 +26,16 @@ beforeEach(async () => {
 	db = local;
 });
 
-const make = async (parentId?: string) => {
-	const id = await create(db, {
-		parentId,
+const make = () =>
+	create(db, {
 		claim: 'I’m five minutes away',
-		level: 'smug',
 		expert: 'The Physicist',
 		correction: 'Uhh, actually, minutes are not a distance.',
 		art: 'mocking',
 		owner: 'maker'
 	});
-	return id!;
-};
 
-const onWall = async (id: string) => (await wall(db)).some((entry) => entry.id === id);
+const onWall = async (id: string) => (await wall(db)).entries.some((entry) => entry.id === id);
 
 test('a correction reaches the wall only when its maker puts it there', async () => {
 	const id = await make();
@@ -50,20 +46,6 @@ test('a correction reaches the wall only when its maker puts it there', async ()
 
 	await setPublished(db, id, 'maker', true);
 	expect(await onWall(id)).toBe(true);
-});
-
-test('a reply stays off the wall, and goes when the original goes', async () => {
-	const original = await make();
-	const reply = await make(original);
-	await setPublished(db, reply, 'maker', true);
-	expect(await onWall(reply)).toBe(false);
-
-	await remove(db, original, 'maker');
-	expect(await find(db, reply)).toBeUndefined();
-});
-
-test('a reply to something deleted meanwhile is dropped', async () => {
-	expect(await make('deleted-id')).toBeUndefined();
 });
 
 test('only its maker can delete a correction', async () => {
@@ -94,7 +76,19 @@ test('today’s nerds beat an older pile', async () => {
 	await db.update(schema.nerds).set({ at: sql`now() - interval '2 days'` });
 	await setNerd(db, fresh, 'a', true);
 
-	expect((await wall(db)).slice(0, 2).map((entry) => entry.id)).toEqual([fresh, old]);
+	expect((await wall(db)).entries.slice(0, 2).map((entry) => entry.id)).toEqual([fresh, old]);
+});
+
+test('the wall comes in pages, each correction once, until there are no more', async () => {
+	const seen: string[] = [];
+	let from: number | undefined = 0;
+	while (from !== undefined) {
+		const page = await wall(db, from);
+		seen.push(...page.entries.map((entry) => entry.id));
+		from = page.next;
+	}
+	expect(seen).toHaveLength(26);
+	expect(new Set(seen).size).toBe(26);
 });
 
 test('enough different people reporting takes a correction down', async () => {
@@ -108,19 +102,8 @@ test('enough different people reporting takes a correction down', async () => {
 	expect(await find(db, id, 'maker')).toBeDefined();
 });
 
-test('a takedown covers the replies, also one written later', async () => {
-	const id = await make();
-	const reply = await make(await make(id));
-	for (let i = 0; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);
-
-	for (const quoting of [reply, await make(id)]) {
-		expect(await find(db, quoting)).toBeUndefined();
-		expect(await find(db, quoting, 'maker')).toMatchObject({ takenDown: true });
-	}
-});
-
 test('reports can’t take down the corrections the site came with', async () => {
-	const [{ id }] = await wall(db);
+	const [{ id }] = (await wall(db)).entries;
 	for (let i = 0; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);
 	expect(await find(db, id)).toBeDefined();
 });

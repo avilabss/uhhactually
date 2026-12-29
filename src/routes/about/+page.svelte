@@ -30,7 +30,7 @@
 			<li>It goes to Anthropic, through Vercel, to be corrected.</li>
 			<li>A correction gets a link that can’t be guessed. Whoever has the link can see it.</li>
 			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
-			<li>You can delete it, from the browser you made it in. Corrections of it go too.</li>
+			<li>You can delete it, from the browser you made it in.</li>
 			<li>
 				If you tell us something sad, you get a kind answer, and we don’t keep what you wrote.
 			</li>

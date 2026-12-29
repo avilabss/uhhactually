@@ -1,16 +1,7 @@
 import { sql } from 'drizzle-orm';
-import {
-	type AnyPgColumn,
-	bigserial,
-	index,
-	pgTable,
-	primaryKey,
-	text,
-	timestamp
-} from 'drizzle-orm/pg-core';
+import { bigserial, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import type { ArtId } from '../../art.ts';
 import type { Expert } from '../../experts.ts';
-import type { Level } from '../../levels.ts';
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -20,14 +11,9 @@ export const corrections = pgTable(
 	{
 		id: text().primaryKey(),
 		claim: text().notNull(),
-		level: text().$type<Level>().notNull(),
 		expert: text().$type<Expert>().notNull(),
 		correction: text().notNull(),
 		art: text().$type<ArtId>().notNull(),
-		/** The correction this one corrects. Its text is this one's claim, so they're deleted together. */
-		parentId: text('parent_id').references((): AnyPgColumn => corrections.id, {
-			onDelete: 'cascade'
-		}),
 		/** Fingerprint of the visitor who asked; null for the ones the site came with. */
 		owner: text(),
 		createdAt: time('created_at').notNull().defaultNow(),

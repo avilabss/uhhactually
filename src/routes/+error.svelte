@@ -9,7 +9,7 @@
 
 <Room>
 	<div>
-		<Artwork id="silence" />
+		<Artwork id="silence" glasses="slipping" />
 		<h1>
 			{page.status === 404
 				? 'Nothing here. Someone was probably right about something.'
@@ -24,10 +24,5 @@
 		display: grid;
 		gap: 1.5rem;
 		max-width: 22rem;
-	}
-
-	.button {
-		background: var(--pencil);
-		color: #fff;
 	}
 </style>

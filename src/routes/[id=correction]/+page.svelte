@@ -4,7 +4,9 @@
 	import { page } from '$app/state';
 	import { art } from '#lib/art.ts';
 	import Artwork from '#lib/components/Artwork.svelte';
+	import Ask from '#lib/components/Ask.svelte';
 	import Glasses from '#lib/components/Glasses.svelte';
+	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import { experts } from '#lib/experts.ts';
@@ -14,9 +16,13 @@
 
 	let { data, form }: PageProps = $props();
 
-	let replying = $state(false);
 	let copied = $state(false);
+	/** What was just tapped, shown before the server has answered. */
+	let tapped = $state<boolean>();
+	let cheers = $state(0);
 
+	const nerdy = $derived(tapped ?? data.nerds.mine);
+	const total = $derived(data.nerds.total + Number(nerdy) - Number(data.nerds.mine));
 	const url = $derived(`${page.url.origin}/${data.id}`);
 	const title = $derived(`You’ve been corrected by ${data.expert}`);
 
@@ -44,16 +50,34 @@
 </svelte:head>
 
 <Room wall={experts[data.expert].wall}>
-	<div class="piece">
-		<div class="claim">
-			<p class="bubble">{data.claim}</p>
-			{#if data.parentId}<a href={resolve('/[id=correction]', { id: data.parentId })}>
-					Which was itself a correction
-				</a>{/if}
-		</div>
-		<Artwork id={data.art} />
+	<form
+		class="piece"
+		method="POST"
+		action="?/nerd"
+		{@attach enhance(() => {
+			tapped = !nerdy;
+			if (tapped) cheers++;
+			return async ({ update }) => {
+				await update();
+				tapped = undefined;
+			};
+		})}
+	>
+		<p class="bubble claim">{data.claim}</p>
+		<!-- The glasses are on the painting, so that's where people will tap. The button below does
+		     the same for the keyboard and for screen readers. -->
+		<button
+			class="art"
+			name="on"
+			value={String(!nerdy)}
+			tabindex="-1"
+			aria-label="Push up the glasses on the painting"
+			disabled={data.takenDown}
+		>
+			<Artwork id={data.art} glasses={nerdy ? 'up' : 'slipped'} travels />
+		</button>
 		<div class="label">
-			<h1>{data.correction}</h1>
+			<Joke text={data.correction} />
 			<p><strong>{data.expert}</strong><br />{art[data.art].credit}</p>
 			<table>
 				<tbody>
@@ -64,25 +88,26 @@
 			</table>
 		</div>
 		{#if !data.takenDown}
-			<form class="wide" method="POST" action="?/nerd" {@attach enhance()}>
-				<button
-					class="nerd"
-					name="on"
-					value={String(!data.nerds.mine)}
-					aria-pressed={data.nerds.mine}
-				>
+			<div class="wide">
+				<button class="button nerd" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
 					<Glasses />
-					<span>{data.nerds.mine ? 'Glasses pushed up' : 'Push up glasses'}</span>
-					<span class="count">{formatNerds(data.nerds.total)}</span>
+					<span>{nerdy ? 'Glasses pushed up' : 'Push up glasses'}</span>
+					<span class="count">{total ? formatNerds(total) : 'Be the first nerd'}</span>
 				</button>
-			</form>
+				{#key cheers}
+					{#if cheers}
+						<span class="cheer" aria-hidden="true">
+							{#each { length: 7 }, index (index)}<i style:--index={index}>
+									<Glasses />
+								</i>{/each}
+						</span>
+					{/if}
+				{/key}
+			</div>
 		{/if}
-	</div>
+	</form>
 
-	{#if form?.problem}
-		<Problem {...form} />
-	{/if}
-	{#if form?.aside}<p class="aside" role="status">{form.aside}</p>{/if}
+	{#if form?.problem}<Problem problem={form.problem} />{/if}
 
 	<section>
 		{#if data.takenDown}
@@ -91,41 +116,23 @@
 		{:else if data.mine}
 			<h2>Now make them see it.</h2>
 			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
-			{#if !data.isReply}
-				<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
-					<button class="button quiet" name="on" value={String(!data.published)}>
-						{data.published ? 'Take it off the home page' : 'Put it on the home page'}
-					</button>
-					<p>
-						{data.published
-							? 'Everyone can see this one now.'
-							: 'Right now, only people with the link can see it.'}
-					</p>
-				</form>
-			{/if}
+			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
+				<button class="button quiet" name="on" value={String(!data.published)}>
+					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
+				</button>
+				<p>
+					{data.published
+						? 'Everyone can see this one now.'
+						: 'Right now, only people with the link can see it.'}
+				</p>
+			</form>
+			<a class="button quiet" href={resolve('/')}>Correct someone else</a>
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
-			<a class="button" href={resolve('/')}>Correct someone</a>
+			<Ask label="Correct someone" />
 		{/if}
 
 		<div class="small">
-			{#if !data.takenDown}
-				<form
-					method="POST"
-					action="?/reply"
-					{@attach enhance(() => {
-						replying = true;
-						return async ({ update }) => {
-							await update();
-							replying = false;
-						};
-					})}
-				>
-					<button class="link" disabled={replying}>
-						{replying ? 'Consulting a second expert…' : 'Uhh, actually, correct this correction'}
-					</button>
-				</form>
-			{/if}
 			{#if data.mine}
 				<form method="POST" action="?/remove" {@attach enhance()}>
 					<button class="link">Delete it</button>
@@ -147,44 +154,34 @@
 		gap: 1.2rem;
 	}
 
-	.claim a {
-		display: inline-block;
-		margin-top: 0.5rem;
-		font-weight: 700;
+	.claim {
+		transform-origin: 0 100%;
+		animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 	}
 
-	.bubble {
-		width: fit-content;
-		max-width: 92%;
-		padding: 0.7rem 1rem;
-		border-radius: 18px 18px 18px 4px;
-		background: #fff;
-		color: var(--ink);
-		font-size: 1.3rem;
-		overflow-wrap: anywhere;
+	@keyframes pop {
+		from {
+			opacity: 0;
+			transform: scale(0.6);
+		}
 	}
 
-	.label,
-	.aside {
-		padding: 1.15rem;
-		background: #fff;
-		color: var(--ink);
+	.art {
+		display: block;
+		width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		text-align: inherit;
+		transform-origin: 50% -3rem;
+		animation: swing 1.4s 0.1s ease-out;
 	}
 
 	.label {
+		padding: 1.15rem;
+		background: #fff;
 		box-shadow: 0 5px 0 -1px rgb(0 0 0 / 0.3);
-	}
-
-	.aside {
-		margin-top: 1.2rem;
-		font-size: 1.35rem;
-	}
-
-	h1 {
-		font-size: 1.85rem;
-		line-height: 1.12;
-		overflow-wrap: anywhere;
-		text-wrap: pretty;
+		color: var(--ink);
 	}
 
 	.label p {
@@ -213,68 +210,99 @@
 		text-align: right;
 	}
 
+	.wide {
+		position: relative;
+	}
+
 	.nerd {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		width: 100%;
-		min-height: 54px;
-		padding: 0.5rem 1rem;
-		border: 2px solid #fff;
-		border-radius: 6px;
-		background: none;
-		font-weight: 700;
 	}
 
-	.nerd :global(svg) {
-		transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+	/* Once the joke has landed, a nudge to show that this can be pressed. */
+	.nerd[aria-pressed='false'] {
+		animation: nudge 0.6s 4s;
 	}
 
-	.nerd[aria-pressed='true'] {
-		background: #fff;
-		color: var(--wall);
+	@keyframes nudge {
+		25% {
+			transform: translateY(-6px) rotate(-1.2deg);
+		}
+		55% {
+			transform: translateY(2px) rotate(0.8deg);
+		}
 	}
 
-	.nerd[aria-pressed='true'] :global(svg) {
-		transform: translateY(-6px) rotate(-3deg);
+	.nerd > :global(svg) {
+		transform: translateY(5px) rotate(8deg);
+		transition: transform 0.35s cubic-bezier(0.3, 1.9, 0.5, 1);
+	}
+
+	.nerd[aria-pressed='true'] > :global(svg) {
+		transform: translateY(-3px);
 	}
 
 	.count {
 		margin-left: auto;
+		font-size: 1.05rem;
+		font-weight: 700;
 		font-variant-numeric: lining-nums tabular-nums;
 	}
 
+	.cheer {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	.cheer i {
+		/* Fans out from the button: the middle ones first and highest. */
+		--side: calc(var(--index) - 3);
+		--away: max(var(--side), -1 * var(--side));
+		position: absolute;
+		left: calc(50% - 22px);
+		top: 0.8rem;
+		color: #ffc53d;
+		filter: drop-shadow(0 0 1px #14060c) drop-shadow(0 0 1px #14060c);
+		animation: cheer 1.1s calc(var(--away) * 30ms) cubic-bezier(0.15, 0.7, 0.4, 1) both;
+	}
+
+	@keyframes cheer {
+		from {
+			opacity: 1;
+			transform: scale(0.5);
+		}
+		60% {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+			transform: translate(
+					calc(var(--side) * 3rem),
+					calc(var(--side) * var(--side) * 0.7rem - 12rem)
+				)
+				rotate(calc(var(--side) * 22deg));
+		}
+	}
+
 	section {
-		margin-top: 2rem;
+		margin-top: 2.2rem;
 	}
 
 	section h2 {
 		margin-bottom: 0.9rem;
 	}
 
-	.button {
-		background: #fff;
-		color: var(--wall);
-	}
-
-	.quiet {
-		border-color: #fff;
-		background: none;
-		color: #fff;
-	}
-
 	.publish {
 		display: grid;
 		gap: 0.4rem;
-		margin-top: 0.75rem;
+		margin: 0.8rem 0 1.1rem;
 	}
 
 	.small {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0 1.5rem;
+		justify-content: flex-end;
 		margin-top: 0.9rem;
 	}
 
@@ -295,16 +323,6 @@
 		.claim,
 		.wide {
 			grid-column: 1 / -1;
-		}
-
-		h1 {
-			font-size: 2.1rem;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.nerd :global(svg) {
-			transition: none;
 		}
 	}
 </style>

@@ -33,7 +33,7 @@ The settings are in `.env.example`. On Vercel the AI Gateway needs no key. Give 
 
 ## Taking something down
 
-Three reports from different addresses hide a correction, and with it every correction of that correction. To hide one yourself, or bring one back:
+Three reports from different addresses hide a correction. To hide one yourself, or bring one back:
 
 ```sql
 update corrections set hidden_at = now() where id = '...';

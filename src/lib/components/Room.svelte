@@ -3,8 +3,14 @@
 	import type { Snippet } from 'svelte';
 	import Wordmark from './Wordmark.svelte';
 
-	/** One room of the gallery. Without a wall of its own it's the pink entrance hall. */
-	let { wall, children }: { wall?: string; children: Snippet } = $props();
+	type Props = {
+		/** The wall's colour. Without one it's the pink of the lobby. */
+		wall?: string;
+		children: Snippet;
+		/** What's in the lobby, below the wall. */
+		lobby?: Snippet;
+	};
+	let { wall, children, lobby }: Props = $props();
 
 	// iPhones show the page's own background behind the status bar and the address bar.
 	$effect(() => {
@@ -16,9 +22,21 @@
 	<meta name="theme-color" content={wall ?? '#f29c94'} />
 </svelte:head>
 
-<div class={['room', { gallery: wall }]} style:--wall={wall}>
-	<header><Wordmark /></header>
-	<main>{@render children()}</main>
+<div class="building">
+	<div class={['room', { painted: wall }]} style:--wall={wall}>
+		<header><Wordmark /></header>
+		<main>{@render children()}</main>
+		{#if !lobby}{@render footer()}{/if}
+	</div>
+	{#if lobby}
+		<div class="room lobby">
+			{@render lobby()}
+			{@render footer()}
+		</div>
+	{/if}
+</div>
+
+{#snippet footer()}
 	<footer>
 		<a href={resolve('/about')}>How this works, and the fine print</a>
 		<a class="credit" href="https://avilabs.net" target="_blank" rel="noopener">
@@ -32,23 +50,40 @@
 			by avilabs
 		</a>
 	</footer>
-</div>
+{/snippet}
 
 <style>
+	.building {
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
+	}
+
 	.room {
 		--on: var(--ink);
-		display: grid;
-		grid-template-rows: auto 1fr auto;
+		display: flex;
+		flex-direction: column;
 		gap: 1.5rem;
-		min-height: 100dvh;
 		padding: 1.4rem max(1.25rem, 50vw - 26rem) 1.6rem;
 		background: var(--wall, var(--pink));
 		color: var(--on);
+		transition: background-color 0.5s;
 	}
 
-	.gallery {
+	.painted {
 		--on: #fff;
 		--mark: #ffb7ae;
+	}
+
+	.room:last-child {
+		flex: 1;
+	}
+
+	/* The skirting board along the bottom of the painted wall. */
+	.lobby {
+		padding-top: 2rem;
+		border-top: 14px solid #fff;
+		box-shadow: inset 0 3px 0 rgb(43 15 27 / 0.18);
 	}
 
 	main {
@@ -60,7 +95,8 @@
 		flex-wrap: wrap;
 		justify-content: space-between;
 		gap: 0.5rem 1.5rem;
-		margin-top: 1.5rem;
+		margin-top: auto;
+		padding-top: 1.5rem;
 		font-size: 1rem;
 	}
 
@@ -94,12 +130,6 @@
 		}
 		15% {
 			transform: scale(1.2);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		svg {
-			animation: none;
 		}
 	}
 </style>
