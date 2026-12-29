@@ -1,3 +1,4 @@
+// Cuts instead of rounding, or 999,999 likes would be 1000 kilonerds.
 const trim = (value: number) => String(Math.floor(value * 100) / 100);
 
 /** The metric system. A single like is a millinerd, which is wrong, and stays wrong. */

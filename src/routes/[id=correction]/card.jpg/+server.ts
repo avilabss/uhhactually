@@ -62,6 +62,7 @@ export const GET: RequestHandler = async ({ params }) => {
 						box(
 							{
 								fontFamily: 'Alegreya Sans',
+								// Above 90 characters the bigger size needs five lines and crowds the punchline.
 								fontSize: claim.length > 90 ? 38 : 50,
 								lineHeight: 1.2
 							},
@@ -92,8 +93,10 @@ export const GET: RequestHandler = async ({ params }) => {
 	return new Response(new Uint8Array(jpeg), {
 		headers: {
 			'content-type': 'image/jpeg',
-			// An hour, so a correction that's deleted or reported soon loses its picture too.
-			'cache-control': 'public, max-age=3600, s-maxage=3600'
+			// Not in Vercel's cache, or the picture would outlive a deleted correction.
+			'cache-control': 'private, max-age=3600',
+			// The page says noindex when it's link-only, but a picture can be found without its page.
+			'x-robots-tag': 'noindex'
 		}
 	});
 };

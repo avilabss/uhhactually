@@ -1,4 +1,15 @@
-import { and, count, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import {
+	and,
+	count,
+	desc,
+	DrizzleQueryError,
+	eq,
+	gt,
+	isNotNull,
+	isNull,
+	or,
+	sql
+} from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import type { Database } from './db/index.ts';
 import { corrections, nerds, reports } from './db/schema.ts';
@@ -10,21 +21,32 @@ const WALL_SIZE = 12;
 const visible = isNull(corrections.hiddenAt);
 const onWall = and(visible, isNotNull(corrections.publishedAt));
 
+/** Gives the new ID, or nothing if the correction it replies to was deleted meanwhile. */
 export async function create(
 	db: Database,
 	values: Omit<typeof corrections.$inferInsert, 'id' | 'createdAt' | 'publishedAt' | 'hiddenAt'>
 ) {
 	// 10 characters is 60 bits: a link nobody finds by guessing.
 	const id = nanoid(10);
-	await db.insert(corrections).values({ ...values, id });
+	try {
+		await db.insert(corrections).values({ ...values, id });
+	} catch (error) {
+		const cause = error instanceof DrizzleQueryError ? error.cause : undefined;
+		// Postgres's foreign_key_violation; the parent is the only foreign key here.
+		if (cause && 'code' in cause && cause.code === '23503') return undefined;
+		throw error;
+	}
 	return id;
 }
 
-export async function find(db: Database, id: string) {
+/** One that was taken down is still there for its owner, who may want to delete it. */
+export async function find(db: Database, id: string, viewer?: string) {
 	const [row] = await db
 		.select()
 		.from(corrections)
-		.where(and(eq(corrections.id, id), visible));
+		.where(
+			and(eq(corrections.id, id), viewer ? or(visible, eq(corrections.owner, viewer)) : visible)
+		);
 	return row;
 }
 
@@ -44,11 +66,12 @@ export async function setNerd(db: Database, id: string, visitor: string, on: boo
 	else await db.delete(nerds).where(and(eq(nerds.correctionId, id), eq(nerds.visitor, visitor)));
 }
 
+/** A reply can't be published: its claim is someone else's correction, which may be link-only. */
 export async function setPublished(db: Database, id: string, owner: string, on: boolean) {
 	await db
 		.update(corrections)
 		.set({ publishedAt: on ? new Date() : null })
-		.where(and(eq(corrections.id, id), eq(corrections.owner, owner)));
+		.where(and(eq(corrections.id, id), eq(corrections.owner, owner), isNull(corrections.parentId)));
 }
 
 export async function remove(db: Database, id: string, owner: string) {

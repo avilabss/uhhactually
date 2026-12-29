@@ -1,5 +1,5 @@
 import { DAILY_CORRECTIONS } from '$app/env/private';
-import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { pickArt } from '../art.ts';
 import type { Level } from '../levels.ts';
 import { correct, type Verdict } from './corrector.ts';
@@ -27,9 +27,9 @@ export async function ask(event: RequestEvent, claim: string, level: Level, pare
 	let verdict: Verdict;
 	try {
 		verdict = await correct(claim, level);
-	} catch (error) {
+	} catch (cause) {
 		// Only the message: the error's fields hold what the visitor wrote, and we promise not to keep it.
-		console.error(`No correction from the AI: ${error}`);
+		console.error(`No correction from the AI: ${cause}`);
 		return fail(502, {
 			problem: 'The expert stormed off mid-sentence. Try again in a moment.',
 			favourite: await anyFromWall(db)
@@ -48,5 +48,6 @@ export async function ask(event: RequestEvent, claim: string, level: Level, pare
 		parentId,
 		owner: visitor(event.cookies)
 	});
+	if (!id) error(404);
 	redirect(303, `/${id}`);
 }

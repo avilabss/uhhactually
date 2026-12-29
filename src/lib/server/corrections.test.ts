@@ -26,8 +26,9 @@ beforeEach(async () => {
 	db = local;
 });
 
-const make = () =>
-	create(db, {
+const make = async (parentId?: string) => {
+	const id = await create(db, {
+		parentId,
 		claim: 'I’m five minutes away',
 		level: 'smug',
 		expert: 'The Physicist',
@@ -35,6 +36,8 @@ const make = () =>
 		art: 'mocking',
 		owner: 'maker'
 	});
+	return id!;
+};
 
 const onWall = async (id: string) => (await wall(db)).some((entry) => entry.id === id);
 
@@ -47,6 +50,20 @@ test('a correction reaches the wall only when its maker puts it there', async ()
 
 	await setPublished(db, id, 'maker', true);
 	expect(await onWall(id)).toBe(true);
+});
+
+test('a reply stays off the wall, and goes when the original goes', async () => {
+	const original = await make();
+	const reply = await make(original);
+	await setPublished(db, reply, 'maker', true);
+	expect(await onWall(reply)).toBe(false);
+
+	await remove(db, original, 'maker');
+	expect(await find(db, reply)).toBeUndefined();
+});
+
+test('a reply to something deleted meanwhile is dropped', async () => {
+	expect(await make('deleted-id')).toBeUndefined();
 });
 
 test('only its maker can delete a correction', async () => {
@@ -87,6 +104,8 @@ test('enough different people reporting takes a correction down', async () => {
 
 	for (let i = 1; i < REPORTS_TO_HIDE; i++) await report(db, id, `person ${i}`);
 	expect(await find(db, id)).toBeUndefined();
+	expect(await find(db, id, 'someone else')).toBeUndefined();
+	expect(await find(db, id, 'maker')).toBeDefined();
 });
 
 test('reports can’t take down the corrections the site came with', async () => {

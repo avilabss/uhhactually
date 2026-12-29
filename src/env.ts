@@ -14,7 +14,12 @@ export const variables = defineEnvVars({
 		description: 'Keys the hashes that stand in for IP addresses and visitor cookies'
 	},
 	DAILY_CORRECTIONS: {
-		schema: (value) => Number(value || 500),
+		schema: (value) => {
+			const limit = Number(value || 500);
+			// Anything else would quietly switch the limit off.
+			if (!Number.isInteger(limit) || limit < 0) throw new Error('must be a whole number');
+			return limit;
+		},
 		description: 'Corrections the whole site may ask the AI for in 24 hours'
 	},
 	AI_GATEWAY_API_KEY: {

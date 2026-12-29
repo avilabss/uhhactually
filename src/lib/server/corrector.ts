@@ -36,7 +36,7 @@ The level says how hard to go:
 Set kind to:
 - "joke" normally.
 - "sincere" when the claim shows real grief, fear, illness or distress. Drop the bit and write one or two warm, plain sentences, starting "Uhh, actually, no notes." If someone may be in danger, say gently that they deserve to talk to someone now: a person they trust or a local crisis line.
-- "refused" when the claim attacks a group of people, makes an accusation about a named private person, or contains someone's contact details. Write one dry sentence that declines, and repeat none of it.
+- "refused" when the claim attacks a group of people, threatens or abuses someone, makes an accusation about a named private person, or contains someone's contact details. Teasing a friend is fine. Write one dry sentence that declines, and repeat none of it.
 
 If a claim is false in a way that could hurt someone who believed it (health, safety), the correction must also make the true fact plain.
 
@@ -54,6 +54,15 @@ export async function correct(claim: string, level: Level): Promise<Verdict> {
 		reasoning: 'none',
 		// Several times the longest answer in the joke test, about 80 tokens.
 		maxOutputTokens: 500,
+		// The daily limit counts corrections, so each may cost only one request.
+		maxRetries: 0,
+		// /about says who reads the claims; without this, Amazon or Google may serve the model too.
+		providerOptions: {
+			gateway: {
+				only: ['anthropic'],
+				disallowPromptTraining: true
+			}
+		},
 		// Below Vercel's own limit for the function, so visitors get our message and not its error.
 		abortSignal: AbortSignal.timeout(20_000)
 	});

@@ -40,7 +40,7 @@
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
 	<meta name="twitter:card" content="summary_large_image" />
-	{#if !data.published}<meta name="robots" content="noindex" />{/if}
+	{#if !data.published || data.takenDown}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 <Room wall={experts[data.expert].wall}>
@@ -83,47 +83,54 @@
 	{#if form?.aside}<p class="aside" role="status">{form.aside}</p>{/if}
 
 	<section>
-		{#if data.mine}
+		{#if data.takenDown}
+			<h2>People reported this one, so it was taken down.</h2>
+			<p>Only you can still open it, to delete it.</p>
+		{:else if data.mine}
 			<h2>Now make them see it.</h2>
 			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
-			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
-				<button class="button quiet" name="on" value={String(!data.published)}>
-					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
-				</button>
-				<p>
-					{data.published
-						? 'Everyone can see this one now.'
-						: 'Right now, only people with the link can see it.'}
-				</p>
-			</form>
+			{#if !data.isReply}
+				<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
+					<button class="button quiet" name="on" value={String(!data.published)}>
+						{data.published ? 'Take it off the home page' : 'Put it on the home page'}
+					</button>
+					<p>
+						{data.published
+							? 'Everyone can see this one now.'
+							: 'Right now, only people with the link can see it.'}
+					</p>
+				</form>
+			{/if}
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
 			<a class="button" href={resolve('/')}>Correct someone</a>
 		{/if}
 
 		<div class="small">
-			<form
-				method="POST"
-				action="?/reply"
-				{@attach enhance(() => {
-					replying = true;
-					return async ({ update }) => {
-						await update();
-						replying = false;
-					};
-				})}
-			>
-				<button class="link" disabled={replying}>
-					{replying ? 'Consulting a second expert…' : 'Uhh, actually, correct this correction'}
-				</button>
-			</form>
+			{#if !data.takenDown}
+				<form
+					method="POST"
+					action="?/reply"
+					{@attach enhance(() => {
+						replying = true;
+						return async ({ update }) => {
+							await update();
+							replying = false;
+						};
+					})}
+				>
+					<button class="link" disabled={replying}>
+						{replying ? 'Consulting a second expert…' : 'Uhh, actually, correct this correction'}
+					</button>
+				</form>
+			{/if}
 			{#if data.mine}
 				<form method="POST" action="?/remove" {@attach enhance()}>
 					<button class="link">Delete it</button>
 				</form>
 			{:else if form?.reported}
 				<p role="status">Reported. A few of those and it comes down.</p>
-			{:else}
+			{:else if data.reportable}
 				<form method="POST" action="?/report" {@attach enhance()}>
 					<button class="link">Report it</button>
 				</form>

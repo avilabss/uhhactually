@@ -19,6 +19,7 @@ export default defineConfig({
 			command:
 				'npm run build && pglite-server --db=memory:// --port=5435 --max-connections=10 --include-database-url --run "drizzle-kit migrate && vite preview --port 4173 --strictPort"',
 			url: 'http://localhost:4173',
+			// Includes the build, which is slow on GitHub's runners.
 			timeout: 180_000,
 			env: {
 				VISITOR_SECRET: 'e2e',

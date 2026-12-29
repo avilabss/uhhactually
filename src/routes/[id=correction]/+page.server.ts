@@ -6,29 +6,31 @@ import { admit } from '#lib/server/limits.ts';
 import { address, knownVisitor, visitor } from '#lib/server/visitor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-async function findOr404(id: string) {
-	const correction = await find(db, id);
+async function findOr404(id: string, viewer?: string) {
+	const correction = await find(db, id, viewer);
 	if (!correction) error(404);
 	return correction;
 }
 
 export const load: PageServerLoad = async ({ params, cookies }) => {
-	const correction = await findOr404(params.id);
 	const me = knownVisitor(cookies);
+	const correction = await findOr404(params.id, me);
 	const [nerds, parent] = await Promise.all([
 		nerdsOf(db, correction.id, me),
 		correction.parentId ? find(db, correction.parentId) : undefined
 	]);
-	// Publishing a reply must not publish the link-only correction it replies to.
-	const showParent = parent && (parent.publishedAt || !correction.publishedAt);
 	return {
 		id: correction.id,
 		claim: correction.claim,
 		correction: correction.correction,
 		expert: correction.expert,
 		art: correction.art,
-		parentId: showParent ? parent.id : undefined,
+		isReply: correction.parentId !== null,
+		parentId: parent?.id,
 		published: correction.publishedAt !== null,
+		takenDown: correction.hiddenAt !== null,
+		// The ones the site came with were read before they went in, and reports don't count.
+		reportable: correction.owner !== null,
 		mine: me !== undefined && correction.owner === me,
 		nerds
 	};

@@ -24,9 +24,9 @@ export const corrections = pgTable(
 		expert: text().$type<Expert>().notNull(),
 		correction: text().notNull(),
 		art: text().$type<ArtId>().notNull(),
-		/** The correction this one corrects. */
+		/** The correction this one corrects. Its text is this one's claim, so they're deleted together. */
 		parentId: text('parent_id').references((): AnyPgColumn => corrections.id, {
-			onDelete: 'set null'
+			onDelete: 'cascade'
 		}),
 		/** Fingerprint of the visitor who asked; null for the ones the site came with. */
 		owner: text(),

@@ -32,10 +32,8 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await friend.getByRole('button', { name: 'correct this correction' }).click();
 	await expect(friend.getByRole('heading', { level: 1 })).toContainText('missing a footnote');
 	await expect(friend.getByRole('link', { name: 'itself a correction' })).toBeVisible();
-	// The friend publishes the reply; the correction it answers is still link-only.
-	await friend.getByRole('button', { name: 'Put it on the home page' }).click();
-	await expect(friend.getByText('Everyone can see this one now.')).toBeVisible();
-	await expect(friend.getByRole('link', { name: 'itself a correction' })).toHaveCount(0);
+	await expect(friend.getByRole('button', { name: 'Delete it' })).toBeVisible();
+	await expect(friend.getByRole('button', { name: 'home page' })).toHaveCount(0);
 
 	await friend.goto(url);
 	await friend.getByRole('link', { name: 'Correct someone' }).click();

@@ -8,6 +8,8 @@ import * as schema from './schema.ts';
 export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 const pool = new Pool({ connectionString: DATABASE_URL });
+// Without a listener, a database that drops an idle connection ends the whole process.
+pool.on('error', (error) => console.error(`Lost an idle database connection: ${error.message}`));
 // Closes idle connections before Vercel suspends the function, which would leak them.
 attachDatabasePool(pool);
 

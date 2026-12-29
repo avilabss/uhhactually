@@ -33,7 +33,7 @@ CREATE TABLE "reports" (
 	CONSTRAINT "reports_correction_id_reporter_pk" PRIMARY KEY("correction_id","reporter")
 );
 --> statement-breakpoint
-ALTER TABLE "corrections" ADD CONSTRAINT "corrections_parent_id_corrections_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."corrections"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "corrections" ADD CONSTRAINT "corrections_parent_id_corrections_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."corrections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "nerds" ADD CONSTRAINT "nerds_correction_id_corrections_id_fk" FOREIGN KEY ("correction_id") REFERENCES "public"."corrections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "reports" ADD CONSTRAINT "reports_correction_id_corrections_id_fk" FOREIGN KEY ("correction_id") REFERENCES "public"."corrections"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "attempts_action_address" ON "attempts" USING btree ("action","address");--> statement-breakpoint
