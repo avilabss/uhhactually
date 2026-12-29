@@ -1,0 +1,87 @@
+import { expect, type Page, test } from '@playwright/test';
+
+async function say(page: Page, claim: string) {
+	await page.goto('/');
+	await page.getByRole('textbox').fill(claim);
+	await page.getByRole('button', { name: 'Correct me' }).click();
+}
+
+test('correct a friend, who passes it on', async ({ page, browser }) => {
+	await say(page, 'I’m five minutes away');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		'Uhh, actually, minutes are not a distance.'
+	);
+	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	const url = page.url();
+
+	const context = await browser.newContext();
+	const friend = await context.newPage();
+	await friend.goto(url);
+	await expect(friend.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
+	await expect(friend.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+
+	await friend.getByRole('button', { name: 'Push up glasses' }).click();
+	await expect(friend.getByRole('button', { name: 'Glasses pushed up' })).toContainText(
+		'1 millinerd'
+	);
+
+	const card = await friend.locator('meta[property="og:image"]').getAttribute('content');
+	const picture = await friend.request.get(card!);
+	expect(picture.headers()['content-type']).toBe('image/jpeg');
+
+	await friend.getByRole('button', { name: 'correct this correction' }).click();
+	await expect(friend.getByRole('heading', { level: 1 })).toContainText('missing a footnote');
+	await expect(friend.getByRole('link', { name: 'itself a correction' })).toBeVisible();
+	// The friend publishes the reply; the correction it answers is still link-only.
+	await friend.getByRole('button', { name: 'Put it on the home page' }).click();
+	await expect(friend.getByText('Everyone can see this one now.')).toBeVisible();
+	await expect(friend.getByRole('link', { name: 'itself a correction' })).toHaveCount(0);
+
+	await friend.goto(url);
+	await friend.getByRole('link', { name: 'Correct someone' }).click();
+	await expect(friend.getByRole('textbox')).toBeVisible();
+	await expect(friend.locator(`a[href="${new URL(url).pathname}"]`)).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Put it on the home page' }).click();
+	await expect(page.getByText('Everyone can see this one now.')).toBeVisible();
+	await friend.reload();
+	await expect(friend.locator(`a[href="${new URL(url).pathname}"]`)).toBeVisible();
+
+	await page.getByRole('button', { name: 'Delete it' }).click();
+	await expect(page).toHaveURL('/');
+	expect((await friend.goto(url))?.status()).toBe(404);
+	await context.close();
+});
+
+test('something sad gets a kind answer and no page', async ({ page }) => {
+	await say(page, 'I miss my grandmother');
+	await expect(page.getByRole('status')).toHaveText('Uhh, actually, no notes.');
+	await expect(page).toHaveURL('/');
+});
+
+test('when the AI is down, there’s an old favourite', async ({ page }) => {
+	await say(page, 'break the expert');
+	await expect(page.getByRole('alert')).toContainText('stormed off');
+	await expect(page.getByRole('textbox')).toHaveValue('break the expert');
+	await page.getByRole('link', { name: 'one they made earlier' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Uhh, actually');
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('it still corrects people', async ({ page }) => {
+		await say(page, 'I’m five minutes away');
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('not a distance');
+	});
+});
+
+test('nothing sticks out sideways', async ({ page }) => {
+	for (const path of ['/', '/about']) {
+		await page.goto(path);
+		const spare = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(spare, path).toBe(0);
+	}
+});

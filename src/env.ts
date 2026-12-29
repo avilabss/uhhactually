@@ -1,0 +1,28 @@
+import { building } from '$app/env';
+import { defineEnvVars } from '@sveltejs/kit/env';
+
+// The build runs without secrets; a server that starts without them must not.
+const required = (value: string | undefined) => {
+	if (!value && !building) throw new Error('must be set, see .env.example');
+	return value ?? '';
+};
+
+export const variables = defineEnvVars({
+	DATABASE_URL: { schema: required, description: 'Postgres connection string' },
+	VISITOR_SECRET: {
+		schema: required,
+		description: 'Keys the hashes that stand in for IP addresses and visitor cookies'
+	},
+	DAILY_CORRECTIONS: {
+		schema: (value) => Number(value || 500),
+		description: 'Corrections the whole site may ask the AI for in 24 hours'
+	},
+	AI_GATEWAY_API_KEY: {
+		schema: (value) => value || undefined,
+		description: 'Vercel AI Gateway key; a deployment on Vercel signs in without one'
+	},
+	AI_GATEWAY_BASE_URL: {
+		schema: (value) => value || undefined,
+		description: "Replaces Vercel's AI Gateway address; the browser tests point it at a stand-in"
+	}
+});

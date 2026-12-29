@@ -1,0 +1,80 @@
+@import '@fontsource/alegreya/900.css';
+@import '@fontsource/alegreya-sans/500.css';
+@import '@fontsource/alegreya-sans/700.css';
+@import '@fontsource/alegreya-sans/800.css';
+
+:root {
+	--ink: #2b0f1b;
+	--pink: #f29c94;
+	--pencil: #d4152a;
+	--serif: 'Alegreya', 'Iowan Old Style', Palatino, Georgia, serif;
+	--sans: 'Alegreya Sans', 'Gill Sans', Candara, sans-serif;
+}
+
+*,
+::before,
+::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font: 500 1.125rem/1.4 var(--sans);
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+h1,
+h2 {
+	margin: 0;
+	font: 900 2rem/1.02 var(--serif);
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+
+p {
+	margin: 0;
+}
+
+a {
+	color: inherit;
+	text-underline-offset: 3px;
+}
+
+button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: progress;
+}
+
+:focus-visible {
+	outline: 3px solid var(--on, var(--ink));
+	outline-offset: 3px;
+}
+
+.button {
+	display: grid;
+	place-items: center;
+	width: 100%;
+	min-height: 52px;
+	padding: 0.4rem 1rem;
+	border: 2px solid transparent;
+	border-radius: 6px;
+	font-size: 1.25rem;
+	font-weight: 800;
+	text-decoration: none;
+}
+
+.link {
+	min-height: 44px;
+	padding: 0.5rem 0;
+	border: 0;
+	background: none;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}

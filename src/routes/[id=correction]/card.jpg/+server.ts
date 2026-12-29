@@ -1,0 +1,99 @@
+import { read } from '$app/server';
+import alegreya from '@fontsource/alegreya/files/alegreya-latin-900-normal.woff2?url';
+import alegreyaSans from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?url';
+import alegreyaSansExt from '@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-500-normal.woff2?url';
+import { error } from '@sveltejs/kit';
+import { ImageResponse } from '@vercel/og';
+import sharp from 'sharp';
+import { experts } from '#lib/experts.ts';
+import { find } from '#lib/server/corrections.ts';
+import { db } from '#lib/server/db/index.ts';
+import type { RequestHandler } from './$types';
+
+const cards = import.meta.glob<string>('#lib/server/cards/*.jpg', {
+	eager: true,
+	query: '?url',
+	import: 'default'
+});
+
+const bytes = (url: string) => read(url).arrayBuffer();
+const box = (style: object, children: unknown) => ({ type: 'div', props: { style, children } });
+
+/** The picture chat apps show with a link. It stops before the correction: that's behind the tap. */
+export const GET: RequestHandler = async ({ params }) => {
+	const correction = await find(db, params.id);
+	if (!correction) error(404);
+
+	const card = Object.entries(cards).find(([path]) => path.endsWith(`/${correction.art}.jpg`));
+	const art = Buffer.from(await bytes(card![1])).toString('base64');
+	const { claim } = correction;
+
+	const png = new ImageResponse(
+		box(
+			{
+				display: 'flex',
+				width: '100%',
+				height: '100%',
+				background: experts[correction.expert].wall,
+				color: '#fff'
+			},
+			[
+				{
+					type: 'img',
+					props: {
+						src: `data:image/jpeg;base64,${art}`,
+						width: 456,
+						height: 630,
+						style: { flexShrink: 0 }
+					}
+				},
+				box(
+					{
+						display: 'flex',
+						flexDirection: 'column',
+						justifyContent: 'center',
+						flex: 1,
+						// A claim can be one very long word.
+						minWidth: 0,
+						wordBreak: 'break-word',
+						padding: 60
+					},
+					[
+						box(
+							{
+								fontFamily: 'Alegreya Sans',
+								fontSize: claim.length > 90 ? 38 : 50,
+								lineHeight: 1.2
+							},
+							`“${claim}”`
+						),
+						box(
+							{ fontFamily: 'Alegreya', fontSize: 92, letterSpacing: -2, marginTop: 28 },
+							'Uhh, actually…'
+						)
+					]
+				)
+			]
+		) as unknown as ConstructorParameters<typeof ImageResponse>[0],
+		{
+			width: 1200,
+			height: 630,
+			fonts: [
+				{ name: 'Alegreya', data: await bytes(alegreya), weight: 900 },
+				{ name: 'Alegreya Sans', data: await bytes(alegreyaSans), weight: 500 },
+				{ name: 'Alegreya Sans', data: await bytes(alegreyaSansExt), weight: 500 }
+			]
+		}
+	);
+	// As PNG it's about 550 kB, and WhatsApp drops pictures around 600 kB.
+	const jpeg = await sharp(await png.arrayBuffer())
+		.jpeg({ quality: 85 })
+		.toBuffer();
+	return new Response(new Uint8Array(jpeg), {
+		headers: {
+			'content-type': 'image/jpeg',
+			// An hour, so a correction that's deleted or reported soon loses its picture too.
+			'cache-control': 'public, max-age=3600, s-maxage=3600'
+		}
+	});
+};

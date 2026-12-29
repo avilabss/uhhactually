@@ -1,0 +1,64 @@
+{
+	"name": "uhhactually",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"engines": {
+		"node": ">=24.11 <25",
+		"npm": ">=11"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "VISITOR_SECRET=${VISITOR_SECRET:-development} pglite-server --db=.data/db --port=5434 --max-connections=10 --include-database-url --run \"drizzle-kit migrate && vite dev\"",
+		"build": "vite build",
+		"vercel-build": "drizzle-kit migrate && vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"format": "prettier --write .",
+		"lint": "prettier --check . && eslint .",
+		"test": "vitest run",
+		"test:e2e": "playwright test",
+		"db:generate": "drizzle-kit generate",
+		"verify": "npm run check && npm run lint && npm test && npm run build"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "^0.6.4",
+		"@electric-sql/pglite-socket": "^0.3.5",
+		"@eslint/compat": "^2.1.0",
+		"@eslint/js": "^10.0.1",
+		"@fontsource/alegreya": "^6.0.1",
+		"@fontsource/alegreya-sans": "^6.0.1",
+		"@playwright/test": "^1.66.1",
+		"@sveltejs/adapter-vercel": "^7.0.5",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@types/node": "^24.0.0",
+		"@types/pg": "^8.0.0",
+		"drizzle-kit": "^0.31.11",
+		"eslint": "^10.17.0",
+		"eslint-config-prettier": "^10.1.8",
+		"eslint-plugin-svelte": "^3.19.0",
+		"globals": "^17.6.0",
+		"prettier": "^3.10.3",
+		"prettier-plugin-svelte": "^4.1.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.6.0",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.61.1",
+		"vite": "^8.4.6",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@vercel/functions": "^4.0.8",
+		"@vercel/og": "^1.4.0",
+		"ai": "^7.1.22",
+		"drizzle-orm": "^0.45.4",
+		"nanoid": "^6.0.2",
+		"pg": "^8.23.1",
+		"sharp": "^0.35.6",
+		"zod": "^4.6.7"
+	}
+}
