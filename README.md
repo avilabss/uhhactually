@@ -24,7 +24,8 @@ AI_GATEWAY_API_KEY=... npm run dev   # http://localhost:5173
 ## Where things are
 
 - `src/lib/server/corrector.ts`: the experts' voice. The wording was picked by comparing answers blind, so compare again before changing it.
-- `src/lib/art.ts`: the paintings and film clips. Each needs `<id>.webp` and `<id>-thumb.webp` in `src/lib/art/` (a clip also `<id>-still.webp`), and `<id>.jpg` at 456×630 in `src/lib/server/cards/`.
+- `src/lib/art.ts`: the paintings and film clips, and the moods the AI picks them by. `scripts/add-clip.sh` makes every file for a clip out of a film; only use films in the public domain, also where their makers are from (70 years after the last of them died), or made by the US government itself. One that it paid someone else to make can still belong to them: find out first. A painting needs `<id>.webp` (640×800) and `<id>-thumb.webp` (160×200) in `src/lib/art/`, and `<id>.jpg` (456×630) in `src/lib/server/cards/`.
+- `src/lib/story.ts`: draws the video for stories, in the visitor's browser.
 - `src/lib/server/limits.ts` and `DAILY_CORRECTIONS`: how much one address and the whole site can ask for in a day. The second one bounds the AI bill.
 
 ## Deploying

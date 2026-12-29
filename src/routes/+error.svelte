@@ -7,7 +7,7 @@
 
 <svelte:head><title>{page.status}, uhhactually</title></svelte:head>
 
-<Room>
+<Room wall="#a32a1c">
 	<div>
 		<Artwork id="silence" glasses="slipping" />
 		<h1>

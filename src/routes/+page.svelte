@@ -16,9 +16,9 @@
 </script>
 
 <svelte:head>
-	<title>uhhactually: say something, we’ll correct it</title>
+	<title>uhhactually: correct your friends</title>
 	<meta name="description" content={description} />
-	<meta property="og:title" content="Say something. We’ll correct it." />
+	<meta property="og:title" content="What did they say this time?" />
 	<meta property="og:description" content={description} />
 	<meta property="og:url" content={page.url.origin} />
 	<meta property="og:image" content="{page.url.origin}/card.jpg" />
@@ -40,10 +40,8 @@
 		<div>
 			{#if form?.aside}
 				<p class="aside" role="status">{form.aside}</p>
-			{:else}
-				<h1>Say something. We’ll correct it.</h1>
 			{/if}
-			<Ask bind:level label="Correct me" result={form} />
+			<Ask bind:level heading="h1" result={form} />
 		</div>
 	</div>
 
@@ -77,8 +75,7 @@
 		animation: swing 1.4s ease-out;
 	}
 
-	h1 {
-		margin-bottom: 1rem;
+	.hero :global(h1) {
 		font-size: 2.75rem;
 	}
 
@@ -103,7 +100,7 @@
 			width: 100%;
 		}
 
-		h1 {
+		.hero :global(h1) {
 			font-size: 3.4rem;
 		}
 	}

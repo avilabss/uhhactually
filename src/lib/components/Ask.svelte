@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { CLAIM_MAX, type Level, levels } from '#lib/levels.ts';
 	import { turn } from '#lib/turn.ts';
+	import { people, type Who } from '#lib/who.ts';
+	import Choice from './Choice.svelte';
 	import Consulting from './Consulting.svelte';
 	import Problem from './Problem.svelte';
 
 	type Props = {
 		level?: Level;
-		/** The button's words. */
-		label: string;
+		/** On the home page the question is the title of the page. */
+		heading: 'h1' | 'h3';
 		/** What came back from the last try, when that wasn't a correction. */
-		result?: { problem?: string; favourite?: string; claim?: string } | null;
+		result?: { problem?: string; favourite?: string; claim?: string; who?: Who } | null;
 	};
-	let { level = $bindable('smug'), label, result }: Props = $props();
+	let { level = $bindable('smug'), heading, result }: Props = $props();
 
 	const examples = [
 		'We should totally hang out soon',
@@ -24,6 +26,7 @@
 		'I’m not even competitive'
 	];
 	let placeholder = $state(examples[0]);
+	let who = $state<Who>(untrack(() => result?.who) ?? 'someone');
 	let box: HTMLTextAreaElement;
 	let asking = $state<string>();
 	let left = false;
@@ -82,10 +85,15 @@
 		};
 	})}
 >
+	<svelte:element this={heading} class="question">
+		What did
+		<Choice name="who" label="Who said it" options={people} bind:value={who} />
+		say this time?
+	</svelte:element>
 	<textarea
 		bind:this={box}
 		name="claim"
-		aria-label="Something someone said"
+		aria-label="What they said"
 		{placeholder}
 		maxlength={CLAIM_MAX}
 		required
@@ -106,12 +114,21 @@
 	{#if result?.problem && !asking}
 		<Problem problem={result.problem} favourite={result.favourite} />
 	{/if}
-	<button class="button" disabled={asking !== undefined}>{label}</button>
+	<button class="button" disabled={asking !== undefined}>Uhh, actually…</button>
 </form>
 
 {#if asking !== undefined}<Consulting claim={asking} />{/if}
 
 <style>
+	.question {
+		margin-bottom: 1rem;
+	}
+
+	h3.question {
+		margin-top: 0;
+		font: 900 1.6rem/1.1 var(--serif);
+	}
+
 	textarea {
 		display: block;
 		width: 100%;

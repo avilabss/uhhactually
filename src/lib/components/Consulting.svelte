@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { pickArt } from '#lib/art.ts';
-	import { expertNames, experts } from '#lib/experts.ts';
+	import { expertNames, experts, wallOf } from '#lib/experts.ts';
 	import Artwork from './Artwork.svelte';
 
 	/** Fills the seconds an answer takes: the experts pass by, each busy in their own way. */
@@ -21,7 +21,7 @@
 	});
 </script>
 
-<div class="cover" style:--wall={experts[expert.name].wall}>
+<div class="cover" style:--wall={wallOf(expert.name)}>
 	<p class="hidden" role="status">Consulting an expert…</p>
 	<div class="stage" aria-hidden="true">
 		<p class="bubble">{claim}</p>

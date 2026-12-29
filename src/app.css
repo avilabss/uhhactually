@@ -5,8 +5,6 @@
 
 :root {
 	--ink: #2b0f1b;
-	--pink: #f29c94;
-	--pencil: #d4152a;
 	--serif: 'Alegreya', 'Iowan Old Style', Palatino, Georgia, serif;
 	--sans: 'Alegreya Sans', 'Gill Sans', Candara, sans-serif;
 }
@@ -18,7 +16,8 @@
 }
 
 html {
-	background: var(--pink);
+	/* The entrance's, until the page says otherwise. */
+	background: #2e4ba6;
 }
 
 body {
@@ -104,6 +103,29 @@ button:disabled {
 	--face: color-mix(in srgb, var(--wall), #fff 20%);
 	--edge: color-mix(in srgb, var(--wall), #000 45%);
 	color: #fff;
+}
+
+/* Two lines, for a button that shares its row with another. */
+.button.split {
+	align-content: center;
+	gap: 0.15rem;
+	padding-inline: 0.5rem;
+	font-size: 1.2rem;
+	line-height: 1.15;
+}
+
+.split small {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 1rem;
+	font-weight: 700;
+	font-variant-numeric: lining-nums tabular-nums;
+}
+
+.split small svg {
+	width: 30px;
+	height: 14px;
 }
 
 .link {

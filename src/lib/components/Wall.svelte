@@ -1,13 +1,16 @@
 <script lang="ts">
-	import { snapshot } from '$app/navigation';
+	import { replaceState, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
-	import { tick, untrack } from 'svelte';
-	import { experts } from '#lib/experts.ts';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import { wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import type { WallPage } from '#lib/server/corrections.ts';
+	import { type Span, spans } from '#lib/spans.ts';
 	import Artwork from './Artwork.svelte';
+	import Choice from './Choice.svelte';
 	import Glasses from './Glasses.svelte';
+	import Problem from './Problem.svelte';
 
 	/** The corrections everyone can see: a page of them, and more as you scroll. */
 	let { first }: { first: WallPage } = $props();
@@ -15,43 +18,91 @@
 	/** After this many more it waits to be asked, or nobody would ever reach the fine print. */
 	const PAGES_BY_ITSELF = 5;
 
-	let { entries, next } = $state(untrack(() => ({ ...first })));
+	const labels = Object.fromEntries(
+		Object.entries(spans).map(([name, { label }]) => [name, label])
+	) as Record<Span, string>;
+
+	let { span, entries, next } = $state(untrack(() => ({ ...first })));
+	/** Runs ahead of `span` until that list is here. */
+	let picked = $state(untrack(() => span));
 	let pages = $state(0);
 	let loading = $state(false);
 	let failed = $state(false);
+	let stuck = $state(false);
 	let opened = $state<string>();
 
 	// Going back finds the list as it was, and the place in it. SvelteKit scrolls before the list has
 	// grown again, and restores on a reload too, when people want to see what's new.
 	snapshot({
 		id: 'wall',
-		capture: () => ({ entries: $state.snapshot(entries), next, pages, scroll: scrollY }),
+		capture: () => ({ span, entries: $state.snapshot(entries), next, pages, scroll: scrollY }),
 		restore: async (saved) => {
 			if (navigating.type !== 'popstate') return;
-			({ entries, next, pages } = saved);
+			({ span, entries, next, pages } = saved);
+			picked = span;
 			await tick();
 			scrollTo(0, saved.scroll);
 		}
 	});
 
-	async function more() {
-		if (loading || next === undefined) return;
-		loading = true;
-		try {
-			const response = await fetch(`${resolve('/wall')}?from=${next}`);
-			if (!response.ok) throw new Error(String(response.status));
-			const page: WallPage = await response.json();
-			const known = new Set(entries.map((entry) => entry.id));
-			entries.push(...page.entries.filter((entry) => !known.has(entry.id)));
-			next = page.next;
-			pages++;
-			failed = false;
-		} catch {
-			// Offline, most likely. The button is there to try again.
-			failed = true;
-		}
+	let asked = 0;
+	function forget() {
+		asked++;
 		loading = false;
 	}
+	// What arrives after someone left must not touch the next page's address.
+	onDestroy(forget);
+	/** Nothing when it failed, or when something else was asked for meanwhile. */
+	async function load(span: Span, from: number): Promise<WallPage | undefined> {
+		const mine = ++asked;
+		loading = true;
+		failed = stuck = false;
+		try {
+			const response = await fetch(`${resolve('/wall')}?top=${span}&from=${from}`);
+			if (!response.ok) throw new Error(String(response.status));
+			const page: WallPage = await response.json();
+			if (mine === asked) return page;
+		} catch {
+			// Offline, most likely.
+			if (mine === asked) failed = true;
+		} finally {
+			if (mine === asked) loading = false;
+		}
+	}
+
+	async function more() {
+		if (loading || next === undefined) return;
+		const page = await load(span, next);
+		if (!page) return;
+		const known = new Set(entries.map((entry) => entry.id));
+		entries.push(...page.entries.filter((entry) => !known.has(entry.id)));
+		next = page.next;
+		pages++;
+	}
+
+	async function change(to: Span) {
+		const page = await load(to, 0);
+		if (page) {
+			({ span, entries, next } = page);
+			pages = 0;
+			// For a reload, and for sending someone this list.
+			replaceState(resolve(`/?top=${span}`), {});
+		} else if (failed) {
+			picked = span;
+			failed = false;
+			stuck = true;
+		}
+	}
+
+	// Not on the list's own event, which is missed when someone picks before the page is ready.
+	$effect(() => {
+		const to = picked;
+		untrack(() => {
+			// Back to the list that's still here, before the other one came.
+			if (to === span) forget();
+			else void change(to);
+		});
+	});
 
 	function whenNear(link: HTMLElement) {
 		if (failed || pages >= PAGES_BY_ITSELF) return;
@@ -66,13 +117,20 @@
 </script>
 
 <section id="wall">
-	<h2>Most insufferable today</h2>
-	<ol>
+	<form action="{resolve('/')}#wall">
+		<h2>
+			Most insufferable
+			<Choice name="top" label="Since when" options={labels} bind:value={picked} />
+		</h2>
+		<noscript><button class="link">Show</button></noscript>
+	</form>
+	{#if stuck}<Problem problem="That list didn’t load. Try again in a moment." />{/if}
+	<ol class={{ old: picked !== span }}>
 		{#each entries as entry (entry.id)}
 			<li>
 				<a
 					href={resolve('/[id=correction]', { id: entry.id })}
-					style:--wall={experts[entry.expert].wall}
+					style:--wall={wallOf(entry.expert)}
 					onclick={() => (opened = entry.id)}
 				>
 					<span class="art"><Artwork id={entry.art} thumb travels={opened === entry.id} /></span>
@@ -87,10 +145,10 @@
 		{/each}
 	</ol>
 	{#if next !== undefined}
-		{#key pages}
+		{#key `${span} ${pages}`}
 			<a
 				class="button"
-				href="{resolve('/')}?from={next}#wall"
+				href="{resolve('/')}?top={span}&from={next}#wall"
 				onclick={(event) => {
 					event.preventDefault();
 					void more();
@@ -112,6 +170,12 @@
 		margin: 1rem 0 1.4rem;
 		padding: 0;
 		list-style: none;
+		transition: opacity 0.2s;
+	}
+
+	/* While the list that was picked is on its way. */
+	.old {
+		opacity: 0.5;
 	}
 
 	li a {

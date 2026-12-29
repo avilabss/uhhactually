@@ -4,7 +4,7 @@ import { Client } from 'pg';
 async function say(page: Page, claim: string) {
 	await page.goto('/');
 	await page.getByRole('textbox').fill(claim);
-	await page.getByRole('button', { name: 'Correct me' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 }
 
 test('correct a friend, who passes it on', async ({ page, browser }) => {
@@ -22,9 +22,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await expect(friend.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
 
 	await friend.getByRole('button', { name: 'Push up glasses' }).click();
-	await expect(friend.getByRole('button', { name: 'Glasses pushed up' })).toContainText(
-		'1 millinerd'
-	);
+	await expect(friend.getByRole('button', { name: 'Glasses are up' })).toContainText('1 millinerd');
 
 	const card = await friend.locator('meta[property="og:image"]').getAttribute('content');
 	const picture = await friend.request.get(card!);
@@ -32,7 +30,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 
 	// Fires back from the same page.
 	await friend.getByRole('textbox').fill('I never lose an argument');
-	await friend.getByRole('button', { name: 'Correct someone' }).click();
+	await friend.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(friend.getByRole('button', { name: 'Send the link' })).toBeVisible();
 	expect(friend.url()).not.toBe(url);
 
@@ -50,6 +48,31 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await expect(page).toHaveURL('/');
 	expect((await friend.goto(url))?.status()).toBe(404);
 	await context.close();
+});
+
+test('a correction becomes a story', async ({ page }) => {
+	await say(page, 'I’m five minutes away');
+	await page.getByRole('button', { name: 'Make it a story' }).click();
+	const story = page.getByLabel('The video');
+	// It draws and encodes about 200 frames, without a graphics card to help.
+	await expect(story).toBeVisible({ timeout: 30_000 });
+	await expect
+		.poll(() => story.evaluate((video: HTMLVideoElement) => [video.videoWidth, video.videoHeight]))
+		.toEqual([1080, 1920]);
+	const saving = page.waitForEvent('download');
+	await page.getByRole('link', { name: 'Save the video' }).click();
+	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
+});
+
+test('a browser that fails at making a video makes a picture', async ({ page }) => {
+	await page.addInitScript(() => {
+		VideoEncoder.prototype.encode = () => {
+			throw new Error('Not today');
+		};
+	});
+	await say(page, 'I’m five minutes away');
+	await page.getByRole('button', { name: 'Make it a story' }).click();
+	await expect(page.getByRole('link', { name: 'Save the picture' })).toBeVisible();
 });
 
 test('a correction that’s taken down goes, with its picture', async ({ page, browser }) => {
@@ -107,6 +130,65 @@ test('the wall grows as you scroll, and is still there when you come back', asyn
 	await expect(jokes.filter({ hasText: last! })).toBeInViewport();
 });
 
+test('the list of another time stays after a reload and on the way back', async ({ page }) => {
+	await page.goto('/');
+	const jokes = page.locator('#wall li');
+	const ids = await page
+		.locator('#wall a')
+		.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)));
+	// Not the first ones, or they'd be first without anybody's nerds.
+	const [old, recent] = [ids[6], ids[7]];
+	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
+	await database.connect();
+	await database.query('delete from nerds');
+	await database.query(
+		`insert into nerds (correction_id, visitor, at) values
+			($1, 'a', now() - interval '60 days'), ($1, 'b', now() - interval '60 days'),
+			($2, 'a', now() - interval '3 days')`,
+		[old, recent]
+	);
+	await database.end();
+	const first = (id: string) =>
+		expect(jokes.first().locator('a')).toHaveAttribute('href', `/${id}`);
+
+	await page.reload();
+	await first(old);
+	const since = page.getByLabel('Since when');
+	await since.selectOption('this week');
+	await first(recent);
+	await page.reload();
+	await first(recent);
+
+	await jokes.first().click();
+	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
+	await page.goBack();
+	await first(recent);
+	await expect(since).toHaveValue('week');
+
+	// On its way when they change their mind, or leave. The waits are for what shouldn't happen, and
+	// longer than the answer takes.
+	await page.route('**/wall?*', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		await route.continue();
+	});
+	await since.selectOption('of all time');
+	await since.selectOption('this week');
+	await page.waitForTimeout(700);
+	await first(recent);
+	await expect(since).toHaveValue('week');
+	await since.selectOption('of all time');
+	await jokes.first().click();
+	await page.waitForTimeout(700);
+	await expect(page).toHaveURL(`/${recent}`);
+	await page.goto('/?top=week');
+
+	// Without a connection it keeps what it had, and says so.
+	await page.route('**/wall?*', (route) => route.abort());
+	await since.selectOption('of all time');
+	await expect(page.getByText('That list didn’t load')).toBeVisible();
+	await expect(since).toHaveValue('week');
+});
+
 test('a tap on the glasses that’s still on its way', async ({ page, context }) => {
 	await page.goto('/');
 	const href = (await page.locator('#wall a').nth(1).getAttribute('href'))!;
@@ -126,7 +208,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	// Up and down again, faster than the first answer.
 	await page.goto(href);
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
-	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.getByRole('button', { name: 'Glasses are up' }).click();
 	await settled(2);
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
@@ -136,14 +218,14 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.reload();
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('textbox').fill('I’m five minutes away');
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Delete it' })).toBeVisible();
 
 	// And it doesn't call anyone back who has moved on.
 	await page.goto(href);
-	await page.getByRole('button', { name: 'Glasses pushed up' }).click();
+	await page.getByRole('button', { name: 'Glasses are up' }).click();
 	await page.getByRole('link', { name: 'uhhactually, home' }).click();
 	await settled(4);
 	await expect(page).toHaveURL('/');
@@ -156,7 +238,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.locator(`#wall a[href="${href}"]`).click();
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('textbox').fill('I’m five minutes away');
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await page.goBack();
 	await settled(5);
 	expect(asked).toEqual([href]);
@@ -168,7 +250,7 @@ test('a problem on someone’s page comes back with what was typed', async ({ pa
 	await expect(page.getByRole('button', { name: 'Push up glasses' })).toBeVisible();
 	await page.getByRole('textbox').fill('break the expert');
 	await page.getByText('Gentle').click();
-	await page.getByRole('button', { name: 'Correct someone' }).click();
+	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 	await expect(page.getByRole('alert')).toContainText('stormed off');
 	await expect(page.getByRole('textbox')).toHaveValue('break the expert');
 	await expect(page.getByRole('radio', { name: 'Gentle' })).toBeChecked();

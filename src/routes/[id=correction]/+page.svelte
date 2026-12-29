@@ -10,7 +10,8 @@
 	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import Room from '#lib/components/Room.svelte';
-	import { experts } from '#lib/experts.ts';
+	import Story from '#lib/components/Story.svelte';
+	import { isRare, RARE_ODDS, wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
 	import { turn } from '#lib/turn.ts';
@@ -54,7 +55,7 @@
 	{#if !data.published || data.takenDown}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
-<Room wall={experts[data.expert].wall}>
+<Room wall={wallOf(data.expert)}>
 	<form
 		class="piece"
 		method="POST"
@@ -88,7 +89,13 @@
 		</button>
 		<div class="label">
 			<Joke text={data.correction} />
-			<p><strong>{data.expert}</strong><br />{art[data.art].credit}</p>
+			{#if isRare(data.expert)}
+				<p class="rare">Rare expert: 1 correction in {RARE_ODDS} gets one.</p>
+			{/if}
+			<p>
+				<strong>{data.expert}</strong><br />
+				<a href={art[data.art].source} rel="external">{art[data.art].credit}</a>
+			</p>
 			<table>
 				<tbody>
 					{#each reportCard(data.id) as [subject, mark] (subject)}
@@ -99,20 +106,22 @@
 		</div>
 		{#if !data.takenDown}
 			<div class="wide">
-				<button class="button nerd" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
-					<Glasses />
-					<span>{nerdy ? 'Glasses pushed up' : 'Push up glasses'}</span>
-					<span class="count">{total ? formatNerds(total) : 'Be the first nerd'}</span>
-				</button>
-				{#key cheers}
-					{#if cheers}
-						<span class="cheer" aria-hidden="true">
-							{#each { length: 7 }, index (index)}<i style:--index={index}>
-									<Glasses />
-								</i>{/each}
-						</span>
-					{/if}
-				{/key}
+				<div class="nerds">
+					<button class="button split" name="on" value={String(!nerdy)} aria-pressed={nerdy}>
+						{nerdy ? 'Glasses are up' : 'Push up glasses'}
+						<small><Glasses />{total ? formatNerds(total) : 'Be the first'}</small>
+					</button>
+					{#key cheers}
+						{#if cheers}
+							<span class="cheer" aria-hidden="true">
+								{#each { length: 7 }, index (index)}<i style:--index={index}>
+										<Glasses />
+									</i>{/each}
+							</span>
+						{/if}
+					{/key}
+				</div>
+				<Story told={data} />
 			</div>
 		{/if}
 	</form>
@@ -139,7 +148,7 @@
 			<a class="button" href={resolve('/')}>Correct someone else</a>
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
-			<Ask label="Correct someone" />
+			<Ask heading="h3" />
 		{/if}
 
 		<div class="small">
@@ -198,6 +207,22 @@
 		margin: 0.9rem 0;
 	}
 
+	/* The gilding catches the light. */
+	.label .rare {
+		padding: 0.3rem 0.7rem;
+		border-radius: 6px;
+		background: linear-gradient(100deg, var(--mark) 35%, #fff3cc 50%, var(--mark) 65%) 100% 0 / 300%;
+		font-weight: 800;
+		animation: glint 3.5s 2s infinite;
+	}
+
+	@keyframes glint {
+		40%,
+		100% {
+			background-position: 0 0;
+		}
+	}
+
 	strong {
 		font-weight: 800;
 	}
@@ -220,18 +245,19 @@
 		text-align: right;
 	}
 
+	/* The video goes below both. */
 	.wide {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.8rem;
+	}
+
+	.nerds {
 		position: relative;
 	}
 
-	.nerd {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
 	/* Once the joke has landed, a nudge to show that this can be pressed. */
-	.nerd[aria-pressed='false'] {
+	.nerds [aria-pressed='false'] {
 		animation: nudge 0.6s 4s;
 	}
 
@@ -244,20 +270,13 @@
 		}
 	}
 
-	.nerd > :global(svg) {
+	.nerds small :global(svg) {
 		transform: translateY(5px) rotate(8deg);
 		transition: transform 0.35s cubic-bezier(0.3, 1.9, 0.5, 1);
 	}
 
-	.nerd[aria-pressed='true'] > :global(svg) {
+	.nerds [aria-pressed='true'] :global(svg) {
 		transform: translateY(-3px);
-	}
-
-	.count {
-		margin-left: auto;
-		font-size: 1.05rem;
-		font-weight: 700;
-		font-variant-numeric: lining-nums tabular-nums;
 	}
 
 	.cheer {
@@ -274,7 +293,7 @@
 		position: absolute;
 		left: calc(50% - 22px);
 		top: 0.8rem;
-		color: #ffc53d;
+		color: var(--mark);
 		filter: drop-shadow(0 0 1px #14060c) drop-shadow(0 0 1px #14060c);
 		animation: cheer 1.1s calc(var(--away) * 30ms) cubic-bezier(0.15, 0.7, 0.4, 1) both;
 	}

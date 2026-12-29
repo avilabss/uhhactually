@@ -12,6 +12,9 @@
 	};
 	let { id, thumb = false, glasses, travels = false }: Props = $props();
 
+	/** Everyone else gets the still, and so do browsers that can't read AVIF at all. */
+	const MOVES = '(prefers-reduced-motion: no-preference)';
+
 	const piece: Piece = $derived(art[id]);
 	const eyes = $derived(piece.eyes);
 </script>
@@ -19,16 +22,21 @@
 <span class={['frame', { thumb, clip: piece.clip, travels }]}>
 	{#if thumb}
 		<!-- Next to the claim it belongs to, which says it all. -->
-		<img src={artUrl(id, '-thumb')} alt="" width="160" height="200" loading="lazy" />
+		<picture>
+			{#if piece.clip}
+				<source media={MOVES} type="image/avif" srcset={artUrl(id, '-thumb.avif')} />
+			{/if}
+			<img src={artUrl(id, '-thumb.webp')} alt="" width="160" height="200" loading="lazy" />
+		</picture>
 	{:else}
 		<span class="canvas">
 			<!-- The small one shows until the real one is there. -->
-			<picture style:background-image="url({artUrl(id, '-thumb')})">
+			<picture style:background-image="url({artUrl(id, '-thumb.webp')})">
 				{#if piece.clip}
-					<source media="(prefers-reduced-motion: reduce)" srcset={artUrl(id, '-still')} />
+					<source media={MOVES} type="image/avif" srcset={artUrl(id, '.avif')} />
 				{/if}
 				<img
-					src={artUrl(id)}
+					src={artUrl(id, piece.clip ? '-still.webp' : '.webp')}
 					alt={piece.alt}
 					width={piece.clip ? 480 : 640}
 					height={piece.clip ? 480 : 800}
@@ -78,7 +86,7 @@
 	}
 
 	/* The whole picture, so that glasses can be placed on it; the canvas crops it. */
-	picture {
+	.canvas picture {
 		position: absolute;
 		/* Faces are near the top of a portrait: cut a little there, and the rest from the bottom. */
 		top: 12%;

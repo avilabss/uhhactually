@@ -1,17 +1,16 @@
 <script lang="ts">
-	/**
-	 * Arrives with timing: “Uhh, actually,” once the picture hangs, a pause, then the rest word by
-	 * word. In seconds, set by eye: a little faster than people read, so nobody waits for a word.
-	 */
+	import { wordDelay } from '#lib/timing.ts';
+
 	let { text }: { text: string } = $props();
 
 	const words = $derived(text.split(' '));
-	const delay = (index: number) => (index < 2 ? 0.5 + index * 0.2 : 1.3 + (index - 2) * 0.055);
+	/** In seconds: by then the picture hangs. */
+	const START = 0.5;
 </script>
 
 <h1>
 	{#each words as word, index (index)}
-		<span style:animation-delay="{delay(index)}s">{`${word} `}</span>
+		<span style:animation-delay="{START + wordDelay(index)}s">{`${word} `}</span>
 	{/each}
 </h1>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { art, artIds } from '#lib/art.ts';
+	import { expertNames, RARE_ODDS } from '#lib/experts.ts';
 	import Room from '#lib/components/Room.svelte';
 
 	// By credit, because two clips can come from one film.
@@ -14,23 +15,29 @@
 	/>
 </svelte:head>
 
-<Room>
+<Room wall="#5a2a8c">
 	<article>
 		<h1>The fine print, which you will read</h1>
 
 		<h2>The experts</h2>
 		<p>
-			They’re an AI, Claude, with twelve hats. The pedantry is meant to be true, but it’s written
-			for laughs: don’t settle a real argument with it, and never a medical one. The marks on the
-			report card are made up.
+			They’re an AI, Claude, with {expertNames.length} hats, and a few more it only wears once in
+			{RARE_ODDS} corrections. The pedantry is meant to be true, but it’s written for laughs: don’t settle
+			a real argument with it, and never a medical one. The marks on the report card are made up.
 		</p>
 
 		<h2>What happens to what you type</h2>
 		<ul>
-			<li>It goes to Anthropic, through Vercel, to be corrected.</li>
+			<li>
+				It goes to Anthropic, through Vercel, to be corrected. So do who you say said it, the
+				country you seem to be in and the time there, so that the jokes fit. We don’t keep those.
+			</li>
 			<li>A correction gets a link that can’t be guessed. Whoever has the link can see it.</li>
 			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
 			<li>You can delete it, from the browser you made it in.</li>
+			<li>
+				“Make it a story” makes the video on your own device. It goes nowhere until you share it.
+			</li>
 			<li>
 				If you tell us something sad, you get a kind answer, and we don’t keep what you wrote.
 			</li>
@@ -53,7 +60,10 @@
 		</p>
 
 		<h2>The art</h2>
-		<p>All of it is in the public domain, and none of these people agreed to this.</p>
+		<p>
+			Old paintings and silent films in the public domain, and films made by or for the American
+			government to teach people things. None of these people agreed to this.
+		</p>
 		<ul>
 			{#each credits as [credit, source] (credit)}
 				<li><a href={source} rel="external">{credit}</a></li>
