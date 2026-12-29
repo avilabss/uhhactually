@@ -1,0 +1,99 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import type { Told } from '#lib/story.ts';
+	import Problem from './Problem.svelte';
+
+	/** Makes a film of a correction for Instagram, TikTok and the like. */
+	let { told }: { told: Told } = $props();
+
+	let progress = $state<number>();
+	let failed = $state(false);
+	let story = $state<{ file: File; url: string; shares: boolean }>();
+	const noun = $derived(story?.file.type.startsWith('image/') ? 'picture' : 'video');
+
+	let left = false;
+	onDestroy(() => {
+		left = true;
+		if (story) URL.revokeObjectURL(story.url);
+	});
+
+	async function make() {
+		failed = false;
+		progress = 0;
+		try {
+			// About as big as the rest of the page together, so only for who asks.
+			const { makeStory } = await import('#lib/story.ts');
+			const file = await makeStory(told, (part) => (progress = part));
+			if (left) return;
+			story = {
+				file,
+				url: URL.createObjectURL(file),
+				shares: Boolean(navigator.canShare?.({ files: [file] }))
+			};
+		} catch (cause) {
+			console.error(cause);
+			failed = true;
+		}
+		progress = undefined;
+	}
+
+	// Browsers only open the share sheet right after a tap, and making the film takes too long for
+	// that. Hence a second button. Without the link: with one, Instagram isn't offered.
+	const share = () =>
+		// Rejects when the person closes the share sheet, which is their right.
+		navigator.share({ files: [story!.file] }).catch(() => {});
+</script>
+
+{#if story}
+	<div class="story">
+		{#if noun === 'video'}
+			<!-- It has no sound, and the page above says the same. -->
+			<video src={story.url} autoplay muted loop playsinline controls aria-label="The video"
+			></video>
+		{:else}
+			<img src={story.url} alt="The claim and its correction, one above the other" />
+		{/if}
+		{#if story.shares}
+			<button class="button" onclick={share}>Share the {noun}</button>
+		{/if}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a file in memory, not a page -->
+		<a class={['button', { quiet: story.shares }]} href={story.url} download={story.file.name}>
+			Save the {noun}
+		</a>
+	</div>
+{:else}
+	<button
+		class="button quiet"
+		style:--done="{(progress ?? 0) * 100}%"
+		disabled={progress !== undefined}
+		onclick={make}
+	>
+		{progress === undefined ? 'Make it a story' : `Filming… ${Math.round(progress * 100)}%`}
+	</button>
+	{#if failed}<Problem problem="The camera jammed. Try again in a moment." />{/if}
+{/if}
+
+<style>
+	.story {
+		display: grid;
+		gap: 0.8rem;
+	}
+
+	video,
+	img {
+		justify-self: center;
+		width: min(100%, 15rem);
+		aspect-ratio: 9 / 16;
+		border-radius: 12px;
+		box-shadow: 0 16px 22px -10px rgb(20 5 12 / 0.6);
+	}
+
+	/* Fills up from the left while it films. */
+	button:disabled {
+		background: linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--face), #fff 35%) var(--done),
+			var(--face) 0
+		);
+	}
+</style>

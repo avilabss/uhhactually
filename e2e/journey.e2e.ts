@@ -52,6 +52,20 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await context.close();
 });
 
+test('a correction becomes a story', async ({ page }) => {
+	await say(page, 'I’m five minutes away');
+	await page.getByRole('button', { name: 'Make it a story' }).click();
+	const story = page.getByLabel('The video');
+	// It draws and encodes about 200 frames, without a graphics card to help.
+	await expect(story).toBeVisible({ timeout: 30_000 });
+	await expect
+		.poll(() => story.evaluate((video: HTMLVideoElement) => [video.videoWidth, video.videoHeight]))
+		.toEqual([1080, 1920]);
+	const saving = page.waitForEvent('download');
+	await page.getByRole('link', { name: 'Save the video' }).click();
+	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
+});
+
 test('a correction that’s taken down goes, with its picture', async ({ page, browser }) => {
 	await say(page, 'I’m five minutes away');
 	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();

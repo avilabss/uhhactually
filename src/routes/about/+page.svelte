@@ -36,6 +36,9 @@
 			<li>It’s on the home page only if you put it there, and you can take it off again.</li>
 			<li>You can delete it, from the browser you made it in.</li>
 			<li>
+				“Make it a story” makes the video on your own device. It goes nowhere until you share it.
+			</li>
+			<li>
 				If you tell us something sad, you get a kind answer, and we don’t keep what you wrote.
 			</li>
 			<li>
@@ -57,7 +60,10 @@
 		</p>
 
 		<h2>The art</h2>
-		<p>All of it is in the public domain, and none of these people agreed to this.</p>
+		<p>
+			All of it is in the public domain: old paintings, silent films, and films the American
+			government made to teach people things. None of these people agreed to this.
+		</p>
 		<ul>
 			{#each credits as [credit, source] (credit)}
 				<li><a href={source} rel="external">{credit}</a></li>

@@ -10,6 +10,7 @@
 	import Joke from '#lib/components/Joke.svelte';
 	import Problem from '#lib/components/Problem.svelte';
 	import Room from '#lib/components/Room.svelte';
+	import Story from '#lib/components/Story.svelte';
 	import { isRare, RARE_ODDS, wallOf } from '#lib/experts.ts';
 	import { formatNerds } from '#lib/nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
@@ -129,6 +130,7 @@
 		{:else if data.mine}
 			<h2>Now make them see it.</h2>
 			<button class="button" onclick={send}>{copied ? 'Link copied' : 'Send the link'}</button>
+			<div class="story"><Story told={data} /></div>
 			<form class="publish" method="POST" action="?/publish" {@attach enhance()}>
 				<button class="button quiet" name="on" value={String(!data.published)}>
 					{data.published ? 'Take it off the home page' : 'Put it on the home page'}
@@ -143,6 +145,7 @@
 		{:else}
 			<h2>You’ve been corrected.<br />Make it someone else’s problem.</h2>
 			<Ask heading="h3" />
+			<div class="story"><Story told={data} /></div>
 		{/if}
 
 		<div class="small">
@@ -322,6 +325,10 @@
 
 	section h2 {
 		margin-bottom: 0.9rem;
+	}
+
+	.story {
+		margin-top: 0.8rem;
 	}
 
 	.publish {

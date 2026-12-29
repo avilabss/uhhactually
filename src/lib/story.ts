@@ -1,0 +1,326 @@
+import {
+	BlobSource,
+	BufferTarget,
+	canEncodeVideo,
+	CanvasSink,
+	CanvasSource,
+	Input,
+	MP4,
+	Mp4OutputFormat,
+	Output,
+	Quality
+} from 'mediabunny';
+import { art, artUrl, type ArtId, type Piece } from './art.ts';
+import { countWords, unbreakable } from './breaks.ts';
+import { wallOf, type Expert } from './experts.ts';
+import { wordDelay } from './timing.ts';
+
+export type Told = { claim: string; correction: string; expert: Expert; art: ArtId };
+
+// What Instagram, TikTok, Snapchat and WhatsApp all show full screen. H.264 wants even sizes.
+const WIDTH = 1080;
+const HEIGHT = 1920;
+const FPS = 30;
+/** The apps put their own buttons and names above and below this, so nothing goes there. */
+const TOP = 250;
+const BOTTOM = HEIGHT - 340;
+
+const INK = '#2b0f1b';
+const GOLD = '#ffc53d';
+const MOULDING = 32;
+const QUALITY = new Quality('high');
+/** People read about four words a second; the claim first, then the joke. */
+const READING = 0.25;
+
+type Progress = (part: number) => void;
+type Stage = Awaited<ReturnType<typeof stage>>;
+type Block = { lines: string[]; size: number; height: number; width: number };
+
+/** Lays a text out in lines. In `font`, $ stands for the size. */
+function wrap(
+	ctx: CanvasRenderingContext2D,
+	text: string,
+	font: string,
+	size: number,
+	width: number
+): Block {
+	ctx.font = font.replace('$', `${size}px`);
+	const fits = (line: string) => ctx.measureText(line.trimEnd()).width <= width;
+	const lines = [''];
+	for (const part of unbreakable(text)) {
+		const last = lines.length - 1;
+		if (fits(lines[last] + part)) lines[last] += part;
+		else if (fits(part)) lines.push(part);
+		// One word wider than the picture, as in "noooooo…".
+		else
+			for (const letter of part) {
+				if (fits(lines[lines.length - 1] + letter)) lines[lines.length - 1] += letter;
+				else lines.push(letter);
+			}
+	}
+	const trimmed = lines.map((line) => line.trim()).filter(Boolean);
+	return {
+		lines: trimmed,
+		size,
+		height: trimmed.length * size * 1.14,
+		width: Math.max(...trimmed.map((line) => ctx.measureText(line).width))
+	};
+}
+
+const between = (from: number, to: number, time: number) =>
+	Math.min(1, Math.max(0, (time - from) / (to - from)));
+
+/** The page's `swing`: a picture that was just hung, still finding its level. */
+const swing = (time: number) => (time < 0 ? -7 : -7 * Math.exp(-2.6 * time) * Math.cos(8.5 * time));
+
+/** The page's `Specs`, on its 44 by 20 grid. */
+function drawGlasses(ctx: CanvasRenderingContext2D) {
+	ctx.lineCap = 'round';
+	ctx.lineWidth = 2.6;
+	ctx.strokeStyle = '#14060c';
+	ctx.fillStyle = 'rgb(255 255 255 / 0.22)';
+	const rims = new Path2D();
+	rims.roundRect(2, 3, 17, 14, 5);
+	rims.roundRect(25, 3, 17, 14, 5);
+	ctx.fill(rims);
+	ctx.stroke(rims);
+	ctx.stroke(new Path2D('M19 8.5q3-3 6 0'));
+	ctx.lineWidth = 1.3;
+	ctx.strokeStyle = 'rgb(255 255 255 / 0.75)';
+	ctx.stroke(new Path2D('M6.5 11l4-4M29.5 11l4-4'));
+}
+
+async function loadImage(url: string) {
+	const image = new Image();
+	image.src = url;
+	await image.decode();
+	return image;
+}
+
+/** Works out where everything goes, and returns how long it takes and what draws one moment of it. */
+async function stage(ctx: CanvasRenderingContext2D, { claim, correction, expert, art: id }: Told) {
+	const css = getComputedStyle(document.documentElement);
+	const serif = `900 $ ${css.getPropertyValue('--serif')}`;
+	const sans = `500 $ ${css.getPropertyValue('--sans')}`;
+	// Only fonts the page has used are there already, and only for the letters it used.
+	await Promise.all([
+		document.fonts.load(serif.replace('$', '60px'), correction),
+		document.fonts.load(sans.replace('$', '60px'), claim)
+	]);
+
+	const piece: Piece = art[id];
+	const glasses = piece.eyes;
+
+	// Short jokes get a big picture, long ones the room they need. Tried from the top; the last fits
+	// 200 characters of claim and 50 words of joke.
+	let said!: Block, joke!: Block, height!: number, frame!: number;
+	for (const [size, side] of [
+		[78, 860],
+		[74, 740],
+		[70, 640],
+		[60, 620],
+		[50, 580],
+		[42, 540]
+	]) {
+		frame = side;
+		said = wrap(ctx, claim, sans, Math.min(56, size), 800);
+		joke = wrap(ctx, correction, serif, size, 820);
+		// The address, the claim's bubble, the frame and the label, with the gaps that draw() leaves.
+		height = 90 + said.height + 50 + 40 + frame + 50 + joke.height + 120;
+		if (height <= BOTTOM - TOP) break;
+	}
+	const top = TOP + Math.max(0, (BOTTOM - TOP - height) / 2);
+
+	const jokeAt = 0.9 + Math.min(3, countWords(claim) * READING);
+	const spoken = jokeAt + wordDelay(correction.split(' ').length);
+	const duration = Math.ceil(spoken + countWords(correction) * READING + 1);
+
+	function draw(time: number, picture: CanvasImageSource, ratio: number) {
+		const scale = ctx.canvas.width / WIDTH;
+		ctx.setTransform(scale, 0, 0, scale, 0, 0);
+		ctx.globalAlpha = 1;
+		ctx.fillStyle = wallOf(expert);
+		ctx.fillRect(0, 0, WIDTH, HEIGHT);
+		ctx.textBaseline = 'middle';
+		ctx.textAlign = 'center';
+
+		let y = top;
+		ctx.font = serif.replace('$', '58px');
+		ctx.fillStyle = GOLD;
+		ctx.fillText('uhhactually.com', WIDTH / 2, y + 30);
+		y += 90;
+
+		// The claim, as in the chat it came from. There from the first frame, which apps show as the cover.
+		const bubble = {
+			x: (WIDTH - said.width) / 2 - 40,
+			width: said.width + 80,
+			height: said.height + 50
+		};
+		ctx.fillStyle = '#fff';
+		ctx.beginPath();
+		ctx.roundRect(bubble.x, y, bubble.width, bubble.height, [44, 44, 44, 10]);
+		ctx.fill();
+		ctx.fillStyle = INK;
+		ctx.font = sans.replace('$', `${said.size}px`);
+		said.lines.forEach((line, index) =>
+			ctx.fillText(line, WIDTH / 2, y + 25 + (index + 0.5) * said.size * 1.14)
+		);
+		y += bubble.height + 40;
+
+		// The frame hangs from a nail above it.
+		ctx.save();
+		ctx.translate(WIDTH / 2, y - 120);
+		ctx.rotate((swing(time - 0.2) * Math.PI) / 180);
+		ctx.translate(-frame / 2, 120);
+		const gilding = ctx.createLinearGradient(0, 0, frame, frame);
+		for (const [stop, colour] of [
+			[0, '#f6dc8c'],
+			[0.28, '#a9771d'],
+			[0.5, '#efcd6b'],
+			[0.74, '#8a5c14'],
+			[1, '#e6bf58']
+		] as const)
+			gilding.addColorStop(stop, colour);
+		ctx.shadowColor = 'rgb(20 5 12 / 0.6)';
+		ctx.shadowBlur = 45;
+		ctx.shadowOffsetY = 32;
+		ctx.fillStyle = gilding;
+		ctx.fillRect(0, 0, frame, frame);
+		ctx.shadowColor = 'transparent';
+		ctx.fillStyle = '#4d300a';
+		ctx.fillRect(MOULDING - 7, MOULDING - 7, frame - 2 * MOULDING + 14, frame - 2 * MOULDING + 14);
+		const inside = frame - 2 * MOULDING;
+		ctx.beginPath();
+		ctx.rect(MOULDING, MOULDING, inside, inside);
+		ctx.clip();
+		// Faces are near the top of a portrait: cut a little there and the rest below, as on the page.
+		ctx.translate(MOULDING, MOULDING - (inside * ratio - inside) * 0.12);
+		ctx.drawImage(picture, 0, 0, inside, inside * ratio);
+		if (glasses) {
+			// They come down from the ceiling once the joke has been told.
+			const fall = between(spoken, spoken + 0.35, time);
+			if (fall) {
+				const scale = (inside * glasses.width) / 100 / 44;
+				ctx.translate(
+					(inside * glasses.x) / 100,
+					((inside * ratio * glasses.y) / 100) * (1 - (1 - fall) ** 2)
+				);
+				ctx.rotate((glasses.tilt * Math.PI) / 180);
+				ctx.scale(scale, scale);
+				ctx.translate(-22, -10);
+				drawGlasses(ctx);
+			}
+		}
+		ctx.restore();
+		y += frame + 50;
+
+		// The label, and on it the joke, word by word.
+		const label = { x: 80, width: WIDTH - 160, height: joke.height + 120 };
+		ctx.globalAlpha = between(jokeAt - 0.4, jokeAt - 0.15, time);
+		ctx.fillStyle = '#fff';
+		ctx.fillRect(label.x, y, label.width, label.height);
+		ctx.fillStyle = INK;
+		ctx.font = serif.replace('$', `${joke.size}px`);
+		let word = 0;
+		joke.lines.forEach((line, index) => {
+			// Revealed in the order they're read, each in its place on the finished line.
+			const middle = y + 30 + (index + 0.5) * joke.size * 1.14;
+			const parts = line.split(' ');
+			const shown = parts.filter((_, part) => time >= jokeAt + wordDelay(word + part)).length;
+			word += parts.length;
+			if (!shown) return;
+			ctx.save();
+			const width = ctx.measureText(line).width;
+			if (shown < parts.length) {
+				const visible = ctx.measureText(parts.slice(0, shown).join(' ')).width;
+				const left = WIDTH / 2 - width / 2;
+				// Arabic and Hebrew start on the right.
+				const fromRight = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(line);
+				ctx.beginPath();
+				ctx.rect(fromRight ? left + width - visible : left, y, visible, label.height);
+				ctx.clip();
+			}
+			ctx.fillText(line, WIDTH / 2, middle);
+			ctx.restore();
+		});
+		ctx.font = sans.replace('$', '38px');
+		ctx.fillText(expert, WIDTH / 2, y + label.height - 45);
+	}
+
+	return { duration, draw };
+}
+
+/** Undefined when the browser made an empty film. */
+async function film(
+	canvas: HTMLCanvasElement,
+	{ duration, draw }: Stage,
+	id: ArtId,
+	progress: Progress
+) {
+	const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+	let packets = 0;
+	const source = new CanvasSource(canvas, {
+		codec: 'avc',
+		quality: QUALITY,
+		onEncodedPacket: () => packets++
+	});
+	output.addVideoTrack(source, { frameRate: FPS });
+	await output.start();
+
+	const frames = duration * FPS;
+	async function add(frame: number, picture: CanvasImageSource, ratio: number) {
+		draw(frame / FPS, picture, ratio);
+		await source.add(frame / FPS, 1 / FPS);
+		progress((frame + 1) / frames);
+	}
+
+	const piece: Piece = art[id];
+	if (piece.clip) {
+		const loop = await fetch(artUrl(id, '-story.mp4'));
+		if (!loop.ok) throw new Error(`No clip: ${loop.status}`);
+		using input = new Input({ formats: [MP4], source: new BlobSource(await loop.blob()) });
+		const track = (await input.getPrimaryVideoTrack())!;
+		const length = await track.computeDuration();
+		// Three: the one being drawn, and room for the decoder to work ahead.
+		const sink = new CanvasSink(track, { poolSize: 3 });
+		const times = Array.from({ length: frames }, (_, frame) => (frame / FPS) % length);
+		let frame = 0;
+		for await (const shot of sink.canvasesAtTimestamps(times)) await add(frame++, shot!.canvas, 1);
+	} else {
+		const image = await loadImage(artUrl(id, '.webp'));
+		for (let frame = 0; frame < frames; frame++)
+			await add(frame, image, image.height / image.width);
+	}
+	await output.finalize();
+	return packets ? output.target.buffer! : undefined;
+}
+
+/**
+ * Draws a correction as a film for a story, on the visitor's own device. Where the browser can't
+ * make films (Firefox on Android), it's a picture.
+ */
+export async function makeStory(told: Told, progress: Progress): Promise<File> {
+	const canvas = document.createElement('canvas');
+	const ctx = canvas.getContext('2d', { alpha: false })!;
+	const scenes = await stage(ctx, told);
+
+	// Safari on iOS 16 says that it can make the full size, and then makes nothing. 720p works there.
+	for (const scale of [1, 2 / 3]) {
+		canvas.width = WIDTH * scale;
+		canvas.height = HEIGHT * scale;
+		const size = { width: canvas.width, height: canvas.height, quality: QUALITY };
+		const made =
+			(await canEncodeVideo('avc', size)) && (await film(canvas, scenes, told.art, progress));
+		if (made) return new File([made], 'uhhactually.mp4', { type: 'video/mp4' });
+	}
+
+	canvas.width = WIDTH;
+	canvas.height = HEIGHT;
+	const piece: Piece = art[told.art];
+	const image = await loadImage(artUrl(told.art, piece.clip ? '-still.webp' : '.webp'));
+	scenes.draw(scenes.duration, image, image.height / image.width);
+	const blob = await new Promise<Blob>((resolve, reject) =>
+		canvas.toBlob((made) => (made ? resolve(made) : reject(new Error('No picture'))), 'image/jpeg')
+	);
+	return new File([blob], 'uhhactually.jpg', { type: blob.type });
+}
