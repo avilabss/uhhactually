@@ -328,11 +328,6 @@ export async function makeStory(
 	const ctx = canvas.getContext('2d', { alpha: false })!;
 	const scenes = await stage(ctx, told);
 	let clip: Blob | undefined;
-	if (piece.clip) {
-		const response = await fetch(artUrl(told.art, '-story.mp4'), { signal });
-		if (!response.ok) throw new Error(`No clip: ${response.status}`);
-		clip = await response.blob();
-	}
 
 	// Safari on iOS 16 says that it can make the full size, and then makes nothing. 720p works there.
 	for (const scale of [1, 2 / 3]) {
@@ -340,6 +335,12 @@ export async function makeStory(
 		canvas.height = HEIGHT * scale;
 		const size = { width: canvas.width, height: canvas.height, quality: QUALITY };
 		if (!(await canEncodeVideo('avc', size))) continue;
+		if (piece.clip && !clip) {
+			// Outside the `try`: without a connection, trying again helps and another size doesn't.
+			const response = await fetch(artUrl(told.art, '-story.mp4'), { signal });
+			if (!response.ok) throw new Error(`No clip: ${response.status}`);
+			clip = await response.blob();
+		}
 		try {
 			const made = await film(canvas, scenes, told.art, clip, progress, signal);
 			if (made) return new File([made], 'uhhactually.mp4', { type: 'video/mp4' });

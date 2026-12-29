@@ -24,6 +24,7 @@
 			// About as big as the rest of the page together, so only for who asks.
 			const { makeStory } = await import('#lib/story.ts');
 			const file = await makeStory(told, (part) => (progress = part), leaving.signal);
+			if (leaving.signal.aborted) return;
 			story = {
 				file,
 				url: URL.createObjectURL(file),
