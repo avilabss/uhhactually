@@ -136,6 +136,7 @@ test('the list of another time stays after a reload and on the way back', async 
 	const ids = await page
 		.locator('#wall a')
 		.evaluateAll((links) => links.map((link) => link.getAttribute('href')!.slice(1)));
+	// Not the first ones, or they'd be first without anybody's nerds.
 	const [old, recent] = [ids[6], ids[7]];
 	const database = new Client('postgres://postgres:postgres@localhost:5435/postgres');
 	await database.connect();
@@ -164,7 +165,8 @@ test('the list of another time stays after a reload and on the way back', async 
 	await first(recent);
 	await expect(since).toHaveValue('week');
 
-	// On its way when they change their mind, or leave.
+	// On its way when they change their mind, or leave. The waits are for what shouldn't happen, and
+	// longer than the answer takes.
 	await page.route('**/wall?*', async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await route.continue();

@@ -46,8 +46,12 @@
 	});
 
 	let asked = 0;
+	function forget() {
+		asked++;
+		loading = false;
+	}
 	// What arrives after someone left must not touch the next page's address.
-	onDestroy(() => asked++);
+	onDestroy(forget);
 	/** Nothing when it failed, or when something else was asked for meanwhile. */
 	async function load(span: Span, from: number): Promise<WallPage | undefined> {
 		const mine = ++asked;
@@ -78,10 +82,7 @@
 
 	async function change(to: Span) {
 		const page = await load(to, 0);
-		if (picked !== to) {
-			// Back to the list that's still here, before this one came.
-			failed = false;
-		} else if (page) {
+		if (page) {
 			({ span, entries, next } = page);
 			pages = 0;
 			// For a reload, and for sending someone this list.
@@ -95,7 +96,12 @@
 
 	// Not on the list's own event, which is missed when someone picks before the page is ready.
 	$effect(() => {
-		if (picked !== untrack(() => span)) void untrack(() => change(picked));
+		const to = picked;
+		untrack(() => {
+			// Back to the list that's still here, before the other one came.
+			if (to === span) forget();
+			else void change(to);
+		});
 	});
 
 	function whenNear(link: HTMLElement) {
