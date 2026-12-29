@@ -20,6 +20,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await friend.goto(url);
 	await expect(friend.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
 	await expect(friend.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
+	await expect(friend.getByRole('button', { name: 'Send the link' })).toBeVisible();
 
 	await friend.getByRole('button', { name: 'Push up glasses' }).click();
 	await expect(friend.getByRole('button', { name: 'Glasses are up' })).toContainText('1 millinerd');
@@ -31,7 +32,7 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 	// Fires back from the same page.
 	await friend.getByRole('textbox').fill('I never lose an argument');
 	await friend.getByRole('button', { name: 'Uhh, actually…' }).click();
-	await expect(friend.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	await expect(friend.getByRole('button', { name: 'Delete it' })).toBeVisible();
 	expect(friend.url()).not.toBe(url);
 
 	const onHome = friend.locator(`a[href="${new URL(url).pathname}"]`);
@@ -219,7 +220,7 @@ test('a tap on the glasses that’s still on its way', async ({ page, context })
 	await page.getByRole('button', { name: 'Push up glasses' }).click();
 	await page.getByRole('textbox').fill('I’m five minutes away');
 	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
-	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete it' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'Delete it' })).toBeVisible();
 
