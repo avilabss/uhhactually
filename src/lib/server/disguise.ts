@@ -1,7 +1,7 @@
 import type { Line } from '../chat.ts';
 import { CLAIM_MAX } from '../levels.ts';
 import { clip } from './clip.ts';
-import { mask } from './mask.ts';
+import { PRIVATE } from './private.ts';
 
 /**
  * Nobody takes these for the real name, wherever they're from, and none says anything about the
@@ -38,69 +38,99 @@ export type Person = { person: number; names: string[] };
 
 /** Written without spaces between the words, so a name can touch the next one. */
 const NO_SPACES =
-	/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+	'[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\p{Script=Thai}]';
+const LETTER = `(?!${NO_SPACES})[\\p{L}\\p{N}]`;
 
-/** What finds any of these, or nothing at all. Not in {2}, for someone called 2. The longest first: "Big Mike" before "Mike". */
-function anyOf(names: string[], flags: string) {
-	const found = names
+const PERSON = /\{(\d+)\}/g;
+const HIDDEN = '███';
+
+/** Finds these as whole words, the longest first: "Alex Li" before "Alex". Nothing in {2}. */
+function wordsOf(names: Iterable<string>) {
+	const found = [...names]
 		.sort((a, b) => b.length - a.length)
 		.map((name) => {
 			const exactly = name.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
-			return NO_SPACES.test(name) ? exactly : `(?<![\\p{L}\\p{N}{])${exactly}(?![\\p{L}\\p{N}])`;
+			return `(?<!${LETTER}|\\{)${exactly}(?!${LETTER})`;
 		});
-	return new RegExp(found.join('|') || '(?!)', flags);
+	return found.join('|') || '(?!)';
 }
 
 /**
- * Replaces the names the AI read but left standing. In a chat in any case, since most people type
- * without capitals. A Will also gets an "i will" replaced then, which is better than his name staying.
+ * Finds the names the AI read but left standing, and puts the person's number there. One search for
+ * everything, so that what's found first can't cut the rest of it in two.
  */
-function hide(people: Person[], text: string, anyCase: boolean) {
-	for (const { person, names } of people) {
-		// WhatsApp lists the one who took the screenshot as "You".
-		const whole = names
-			.map((name) => name.trim())
-			.filter((name) => name && !/^(you|me|i)$/i.test(name));
-		// For "Rohit" when it only listed "Rohit K". As they're spelled, or "big" would be Big Mike.
-		const parts = whole
-			.flatMap((name) => name.split(/[^\p{L}]+/u))
-			.filter((part) => part.length > 2);
-		text = text
-			.replace(anyOf(whole, anyCase ? 'giu' : 'gu'), `{${person}}`)
-			.replace(anyOf(parts, 'gu'), `{${person}}`);
-	}
-	return text;
-}
+function finder(people: Person[]) {
+	/** By how it's written without capitals. Two people can be called the same. */
+	const whole = new Map<string, Set<number>>();
+	const parts = new Map<string, Set<number>>();
+	const spelled = new Set<string>();
+	const add = (to: typeof whole, name: string, person: number) => {
+		spelled.add(name);
+		const key = name.toLowerCase();
+		to.set(key, (to.get(key) ?? new Set()).add(person));
+	};
+	for (const { person, names } of people)
+		for (const name of names.map((name) => name.trim())) {
+			// WhatsApp lists the one who took the screenshot as "You".
+			if (!name || /^(you|me|i)$/i.test(name)) continue;
+			add(whole, name, person);
+			// For "Rohit" when it only listed "Rohit K". Not the K, which is also short for okay.
+			for (const part of name.split(/[^\p{L}]+/u)) if (part.length > 1) add(parts, part, person);
+		}
+	const all = new RegExp(
+		`(?<contact>${PRIVATE})|(?<whole>${wordsOf(whole.keys())})|(?<part>${wordsOf(parts.keys())})`,
+		'giu'
+	);
 
-const PERSON = /\{(\d+)\}/g;
+	/** In a chat most people type without capitals, so there a full name counts in any case. */
+	return (text: string, anyCase: boolean) =>
+		text.replace(all, (found: string, ...rest) => {
+			const { contact, part } = rest.at(-1) as Record<string, string | undefined>;
+			const key = found.toLowerCase();
+			const persons = whole.get(key) ?? (part ? parts.get(key) : undefined);
+			if (contact && !persons) return HIDDEN;
+			// Otherwise "big" would be Big Mike, and every "will" in a joke a Will.
+			const isName = spelled.has(found) || /^\p{Lu}/u.test(found);
+			if (!isName && !(anyCase && !part)) return found;
+			// Rather nobody than the wrong one.
+			return persons!.size === 1 ? `{${[...persons!][0]}}` : HIDDEN;
+		});
+}
 
 /** Gives everyone in a chat a made-up name, and blacks out what else could tell who they are. */
 export function disguise(people: Person[], numbered: Numbered[], correction: string) {
-	const chat = numbered.map((line) => ({ ...line, text: hide(people, line.text, true) }));
-	const names = NAMES.map((name) => ({ name, at: Math.random() })).sort((a, b) => a.at - b.at);
-	const nameOf = (person: number) => names[person % names.length].name;
-	const rename = (text: string) =>
+	const find = finder(people);
+	const tidy = (text: string) =>
 		text
 			// A first and a last name are one person.
 			.replace(/(\{\d+\})(?: \1)+/g, '$1')
-			.replace(PERSON, (_, person) => nameOf(Number(person)));
+			.replace(/█+(?: █+)+/g, HIDDEN);
+	const chat = numbered
+		.map((line) => ({ ...line, text: tidy(find(line.text.trim(), true)) }))
+		.filter(({ text }) => text);
+	// It's told to leave names out, but may forget.
+	const joke = tidy(find(correction, false));
 
 	const others = new Set(chat.filter(({ mine }) => !mine).map(({ person }) => person));
-	const mentioned = chat.flatMap(({ text }) =>
-		[...text.matchAll(PERSON)].map(([, n]) => Number(n))
+	const mentioned = [...chat.map(({ text }) => text), joke].flatMap((text) =>
+		[...text.matchAll(PERSON)].map(([, person]) => Number(person))
 	);
+	const shuffled = NAMES.map((name) => ({ name, at: Math.random() })).sort((a, b) => a.at - b.at);
+	// Whoever writes comes first, in case there are more people than names.
+	const names = new Map(
+		[...new Set([...others, ...mentioned])].map((person, at) => [person, shuffled[at]?.name])
+	);
+	const rename = (text: string) =>
+		text.replace(PERSON, (_, person) => names.get(Number(person)) ?? HIDDEN);
 	// Between two people the sides say enough, until one of them is called by their name.
 	const named = others.size > 1 || mentioned.some((person) => others.has(person));
 
 	return {
-		chat: chat
-			.map(({ mine, person, text }): Line => ({
-				mine,
-				text: clip(rename(mask(text.trim())), CLAIM_MAX),
-				...(named && !mine && { name: nameOf(person) })
-			}))
-			.filter(({ text }) => text),
-		// It's told to leave them out. As they're spelled, because here a "will" is no name.
-		correction: rename(hide(people, correction, false))
+		chat: chat.map(({ mine, person, text }): Line => ({
+			mine,
+			text: clip(rename(text), CLAIM_MAX),
+			...(named && !mine && { name: names.get(person) })
+		})),
+		correction: rename(joke)
 	};
 }

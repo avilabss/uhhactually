@@ -74,7 +74,7 @@ const chatInstructions = `This time there is no "claim" in the input. There's a 
 
 Read the whole chat before you look for a line. When any message in it, by anyone, shows real grief, fear, illness or distress, kind is "sincere" and chat is empty, however funny another line is. The same goes for "refused" and what it's for. Being dramatic about something small is neither.
 
-people lists everyone who writes in the chat or is talked about in it. person is 0 for the one who took the screenshot, and a number from 1 up for each of the others. names has everything they're called anywhere in the picture, every spelling and short form by itself: their name above a message, "Mike", "mikey", "@mike_92", "Mom". Words like "You", "bro" and "guys" are not names.
+people lists everyone who writes in the chat or is talked about in it. person is 0 for the one who took the screenshot, and a number from 1 up for each of the others. names has everything they're called anywhere in the picture, every spelling and short form, and also each real first and last name by itself: for "Big Mike N" who gets called mikey that's "Big Mike N", "Mike", "mikey". Usernames count, and so do "Mom" and the like. Words like "You", "bro" and "guys" are not names.
 
 chat holds the messages that lead up to that line, in order, and ends with that line. At most ${CHAT_LINES}, and fewer when the joke doesn't need them. The last one is the claim; use the others to make the joke fit what was going on.
 - mine is true for messages by the one who took the screenshot: on the right, and usually in colour. When everyone is on the left, as in a post, it's false for all.

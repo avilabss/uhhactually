@@ -75,3 +75,71 @@ test('names with signs or digits in them', () => {
 	expect(chat[0].text).toBe(`hi ${other}`);
 	expect(chat[1].text).toBe(`${anne} ${other} ${anne}`);
 });
+
+const mask = (text: string) => disguise([], [says(1, text)], '').chat[0].text;
+
+test.each([
+	['call me on +91 98765 43210 ok?', 'call me on ███ ok?'],
+	['(020) 7946-0958', '(███'],
+	['write to jo.b+x@example.co.uk', 'write to ███'],
+	['look https://example.com/a?b=1 lol', 'look ███ lol'],
+	['add me t.me/exampleuser ok', 'add me ███ ok'],
+	['instagram.com/exampleuser', '███'],
+	['@chlo.bennett said so', '███ said so'],
+	['ok but ███ ███ never', 'ok but ███ never']
+])('%s', (text, masked) => expect(mask(text)).toBe(masked));
+
+test.each([
+	'be there at 19:30',
+	'I have 1,000,000 problems',
+	'since 2019 @ work',
+	'5 min 😭',
+	'ok.so he/she left',
+	'and/or 24/7'
+])('%s stays', (text) => expect(mask(text)).toBe(text));
+
+const people = (...names: string[][]) => names.map((names, at) => ({ person: at + 1, names }));
+
+test('a name inside contact details doesn’t keep the rest of them', () => {
+	const { chat, correction } = disguise(
+		people(['Mike', '@big.mike']),
+		[says(1, '@mike_newton mike@newton.com @big.mike t.me/mike')],
+		'Uhh, actually, @mike_newton'
+	);
+	expect(chat[0].text).toBe(`███ ${chat[0].name} ███`);
+	expect(correction).toBe('Uhh, actually, ███');
+});
+
+test('the longer name wins, whoever it is, and nobody is guessed', () => {
+	const { chat } = disguise(
+		people(['Alex'], ['Alex Li'], ['Sam P'], ['Sam Q']),
+		[says(1, 'ask Alex Li or Li'), says(2, 'alex? or Sam')],
+		''
+	);
+	const [alex, li] = chat.map(({ name }) => name);
+	expect(chat[0].text).toBe(`ask ${li} or ${li}`);
+	expect(chat[1].text).toBe(`${alex}? or ███`);
+});
+
+test('names count with a capital in the joke, and next to scripts without spaces', () => {
+	const { chat, correction } = disguise(
+		people(['mikey'], ['Rohit']),
+		[says(1, 'Rohitは何時？'), says(2, 'mikey何')],
+		'Uhh, actually, Mikey’s late'
+	);
+	const [mike, rohit] = chat.map(({ name }) => name);
+	expect(chat.map(({ text }) => text)).toEqual([`${rohit}は何時？`, `${mike}何`]);
+	expect(correction).toBe(`Uhh, actually, ${mike}’s late`);
+});
+
+test('no two people share a name', () => {
+	const { chat } = disguise(
+		[],
+		[1, 21, 41, 61].map((person) => says(person, 'hi')),
+		''
+	);
+	expect(new Set(chat.map(({ name }) => name)).size).toBe(4);
+	const crowd = Array.from({ length: 30 }, (_, at) => `{${at + 1}}`).join(',');
+	const text = disguise([], [says(1, crowd)], '').chat[0].text.split(',');
+	expect(new Set(text.filter((name) => name !== '███')).size).toBeGreaterThan(15);
+});
