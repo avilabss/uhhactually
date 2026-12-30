@@ -20,6 +20,8 @@ export type Piece = {
 	alt: string;
 	/** Moves: a loop from an old film, made by scripts/add-clip.sh. */
 	clip?: true;
+	/** The clip starts over at its end, where those from the script go backwards. */
+	oneWay?: true;
 	moods: readonly Mood[];
 	/** Where glasses go: middle and width in % of the picture, and the tilt of the head in degrees. */
 	eyes?: { x: number; y: number; width: number; tilt: number };
@@ -95,28 +97,32 @@ export const art = {
 		source: `${commons}The_Boxing_Cats_(Prof._Welton's)_(1894)_Best_Picture_Quality_Available.webm`,
 		alt: 'Two cats in boxing gloves fight in a small ring',
 		moods: ['outraged', 'unhinged', 'laughing'],
-		clip: true
+		clip: true,
+		oneWay: true
 	},
 	swallow: {
 		credit: 'The Big Swallow, James Williamson, 1901',
 		source: `${commons}The_Big_Swallow_(1901).ogv`,
 		alt: 'A man argues with the camera, closer and closer',
 		moods: ['outraged', 'suspicious'],
-		clip: true
+		clip: true,
+		oneWay: true
 	},
 	laugh: {
 		credit: 'The Big Swallow, James Williamson, 1901',
 		source: `${commons}The_Big_Swallow_(1901).ogv`,
 		alt: 'A man chews, very pleased with himself',
 		moods: ['laughing', 'unhinged'],
-		clip: true
+		clip: true,
+		oneWay: true
 	},
 	sneeze: {
 		credit: 'Fred Ott’s Sneeze, Edison film, 1894',
 		source: `${commons}Fred_Ott_Sneeze_L.gif`,
 		alt: 'A man with a moustache builds up to a sneeze',
 		moods: ['horrified', 'disgusted'],
-		clip: true
+		clip: true,
+		oneWay: true
 	},
 	letter: {
 		credit: 'Nosferatu, F. W. Murnau, 1922',

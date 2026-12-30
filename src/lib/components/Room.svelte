@@ -38,8 +38,12 @@
 
 {#snippet footer()}
 	<footer>
-		<a href={resolve('/about')}>How this works, and the fine print</a>
-		<a href="https://github.com/avilabss/uhhactually" target="_blank" rel="noopener">Source code</a>
+		<div>
+			<a href={resolve('/about')}>Fine print</a>
+			<a href="https://github.com/avilabss/uhhactually" target="_blank" rel="noopener">
+				Source code
+			</a>
+		</div>
 		<a class="credit" href="https://avilabs.net" target="_blank" rel="noopener">
 			with
 			<!-- Drawn with the pen that put the comma in the wordmark. -->
@@ -90,20 +94,30 @@
 
 	footer {
 		display: flex;
-		flex-wrap: wrap;
 		justify-content: space-between;
-		gap: 0.5rem 1.5rem;
+		align-items: start;
 		margin-top: auto;
-		padding-top: 1.5rem;
+		padding-top: 0.8rem;
+		border-top: 1px solid rgb(255 255 255 / 0.25);
 		font-size: 1rem;
+	}
+
+	footer div {
+		display: grid;
+		justify-items: start;
+	}
+
+	footer a {
+		/* Tall enough for a thumb. */
+		line-height: 2.4rem;
+		text-decoration: none;
 	}
 
 	.credit {
 		font-weight: 700;
-		text-decoration: none;
 	}
 
-	.credit:hover {
+	footer a:hover {
 		text-decoration: underline;
 	}
 

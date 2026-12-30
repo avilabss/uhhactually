@@ -1,8 +1,11 @@
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+let segmenter: Intl.Segmenter;
+/** Made when it's needed: Firefox before 125 has none, and every page with a story loads this. */
+const segments = (text: string) =>
+	(segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' })).segment(text);
 
 /** Also right for languages that don't put spaces between words. */
 export const countWords = (text: string) =>
-	[...segmenter.segment(text)].filter((segment) => segment.isWordLike).length;
+	[...segments(text)].filter((segment) => segment.isWordLike).length;
 
 /**
  * Cuts a text where a line may end, for a canvas, which can't wrap text itself. Punctuation stays
@@ -10,7 +13,7 @@ export const countWords = (text: string) =>
  */
 export function unbreakable(text: string): string[] {
 	const parts: string[] = [];
-	for (const { segment, isWordLike } of segmenter.segment(text)) {
+	for (const { segment, isWordLike } of segments(text)) {
 		const last = parts.at(-1) ?? '';
 		// An opening quote or bracket waits for its word.
 		const waits = /^[^\p{L}\p{N}\s]+$/u.test(last);
