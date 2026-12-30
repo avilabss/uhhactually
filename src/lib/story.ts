@@ -61,7 +61,10 @@ const LABEL = 120;
 const NAIL = 120;
 /** Of the letter size, from one line to the next. */
 const LINE = 1.14;
-/** Constant, or a Galaxy S22 Ultra takes no notice of the quality, and a minute comes to 61 MB instead of 24. */
+/**
+ * Medium looks the same as high here, by eye, for half the size. Constant, or a Galaxy S22 Ultra takes
+ * no notice of the quality, and a minute comes to 61 MB instead of 24.
+ */
 const ENCODING = { quality: new Quality('medium'), bitrateMode: 'constant' } as const;
 
 type Progress = (part: number) => void;
@@ -346,7 +349,8 @@ async function stage(
 		ctx.fillText(expert, WIDTH / 2, y + label.height - 45);
 	}
 
-	// From here on only the clip moves: the glasses are down, and the frame hangs still to the eye.
+	// From here on only the clip moves: the frame has hung still for most of a second, and the glasses,
+	// which take 0.35 seconds, are down.
 	return { settled: Math.max(3, spoken + 0.5), draw };
 }
 
@@ -393,7 +397,9 @@ async function* played(
 	gl.bindTexture(gl.TEXTURE_2D, texture);
 	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
 
+	// `gl` again, because TypeScript forgets in here that there is one.
 	async function find(gl: WebGLRenderingContext, number: number) {
+		// To the middle of the picture, as rounding could land on the one before.
 		const there = next('seeked');
 		video.currentTime = (number + 0.5) / CLIP_FPS;
 		await there;
@@ -489,7 +495,7 @@ async function softwareCamera(canvas: HTMLCanvasElement): Promise<Camera> {
 		// Both by eye. Drawing takes longer than this, so a higher speed gains nothing.
 		speed: 4,
 		quantizationParameter: 22,
-		// 3 MB each. It would take up to 500 MB, and no less time.
+		// 3 MB each. By default it's up to 500 MB, which was no faster than this on two phones.
 		maxQueuedFrames: 40,
 		// Keeps it off the graphics chip, as `onPaper` does.
 		gpu: false,

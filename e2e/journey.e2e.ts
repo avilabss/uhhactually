@@ -100,7 +100,7 @@ test('a browser that can’t make videos, like Firefox on Android, makes one any
 				throw new Error('Not today');
 			};
 	});
-	// A painting, and two clips.
+	// A painting, and two clips, from the jokes the site came with (drizzle/0001 and 0003).
 	for (const path of ['/oDiPCFdcER', '/WKbsDE5kGZ', '/FmdD5nHQrr']) {
 		await page.goto(path);
 		await makeStory(page, '15 seconds');
