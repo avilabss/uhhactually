@@ -63,37 +63,41 @@ function finder(people: Person[]) {
 	/** By how it's written without capitals. Two people can be called the same. */
 	const whole = new Map<string, Set<number>>();
 	const parts = new Map<string, Set<number>>();
-	const spelled = new Set<string>();
-	const add = (to: typeof whole, name: string, person: number) => {
+	// As they're spelled, because some letters are others without capitals, such as the İ in İpek.
+	const wholeSpelled = new Set<string>();
+	const partsSpelled = new Set<string>();
+	const add = (to: typeof whole, spelled: Set<string>, name: string, person: number) => {
 		spelled.add(name);
 		const key = name.toLowerCase();
 		to.set(key, (to.get(key) ?? new Set()).add(person));
 	};
 	for (const { person, names } of people)
-		for (const name of names.map((name) => name.trim())) {
+		for (const name of names.map((name) => name.trim().normalize())) {
 			// WhatsApp lists the one who took the screenshot as "You".
 			if (!name || /^(you|me|i)$/i.test(name)) continue;
-			add(whole, name, person);
+			add(whole, wholeSpelled, name, person);
 			// For "Rohit" when it only listed "Rohit K". Not the K, which is also short for okay.
-			for (const part of name.split(/[^\p{L}]+/u)) if (part.length > 1) add(parts, part, person);
+			for (const part of name.split(/[^\p{L}]+/u))
+				if (part.length > 1) add(parts, partsSpelled, part, person);
 		}
 	const all = new RegExp(
-		`(?<contact>${PRIVATE})|(?<whole>${wordsOf(whole.keys())})|(?<part>${wordsOf(parts.keys())})`,
+		`(?<contact>${PRIVATE})|(?<whole>${wordsOf(wholeSpelled)})|(?<part>${wordsOf(partsSpelled)})`,
 		'giu'
 	);
 
 	/** In a chat most people type without capitals, so there a full name counts in any case. */
 	return (text: string, anyCase: boolean) =>
-		text.replace(all, (found: string, ...rest) => {
+		text.normalize().replace(all, (found: string, ...rest) => {
 			const { contact, part } = rest.at(-1) as Record<string, string | undefined>;
 			const key = found.toLowerCase();
 			const persons = whole.get(key) ?? (part ? parts.get(key) : undefined);
-			if (contact && !persons) return HIDDEN;
-			// Otherwise "big" would be Big Mike, and every "will" in a joke a Will.
-			const isName = spelled.has(found) || /^\p{Lu}/u.test(found);
-			if (!isName && !(anyCase && !part)) return found;
 			// Rather nobody than the wrong one.
-			return persons!.size === 1 ? `{${[...persons!][0]}}` : HIDDEN;
+			const hidden = persons?.size === 1 ? `{${[...persons][0]}}` : HIDDEN;
+			if (contact || !persons) return hidden;
+			// Otherwise "big" would be Big Mike, and every "will" in a joke a Will.
+			const spelled = part ? partsSpelled : wholeSpelled;
+			const isName = spelled.has(found) || /^\p{Lu}/u.test(found) || (anyCase && !part);
+			return isName ? hidden : found;
 		});
 }
 

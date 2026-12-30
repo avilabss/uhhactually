@@ -139,7 +139,39 @@ test('no two people share a name', () => {
 		''
 	);
 	expect(new Set(chat.map(({ name }) => name)).size).toBe(4);
-	const crowd = Array.from({ length: 30 }, (_, at) => `{${at + 1}}`).join(',');
-	const text = disguise([], [says(1, crowd)], '').chat[0].text.split(',');
-	expect(new Set(text.filter((name) => name !== '███')).size).toBeGreaterThan(15);
+	// 30 people for 20 names.
+	const crowd = [0, 1, 2, 3, 4].map((line) =>
+		says(1, [1, 2, 3, 4, 5, 6].map((at) => `{${line * 6 + at}}`).join(' , '))
+	);
+	const called = disguise([], crowd, '').chat.flatMap(({ text }) => text.split(' , '));
+	const names = called.filter((name) => name !== '███');
+	expect(names).toHaveLength(20);
+	expect(new Set(names).size).toBe(20);
+});
+
+test('a username or address in the joke goes in any case', () => {
+	const { correction } = disguise(
+		people(['@Mike_Newton', 'Mike@Example.com']),
+		[],
+		'Uhh, actually, @mike_newton and mike@example.com'
+	);
+	expect(correction).not.toMatch(/mike|newton|example/i);
+});
+
+test.each(['İpek', 'İbrahim', 'Νίκος', 'ΝΊΚΟΣ', 'Zoë', 'Zoe\u0308', 'Straße', 'Iğdır'])(
+	'%s doesn’t stay',
+	(name) => {
+		const { chat, correction } = disguise(
+			people([name]),
+			[says(1, `ask ${name} ok`)],
+			`Uhh, ${name}.`
+		);
+		expect(chat[0].text).toBe(`ask ${chat[0].name} ok`);
+		expect(correction).toBe(`Uhh, ${chat[0].name}.`);
+	}
+);
+
+test('a spelling that fits nobody for sure is blacked out', () => {
+	const { chat } = disguise(people(['Νίκος']), [says(1, 'ask νίκοσ ok')], '');
+	expect(chat[0].text).toBe('ask ███ ok');
 });
