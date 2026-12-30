@@ -2,15 +2,13 @@ import { DAILY_CORRECTIONS } from '$app/env/private';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { pickArt } from '../art.ts';
 import { RARE_ODDS, rareNames } from '../experts.ts';
-import type { Line } from '../chat.ts';
-import { CLAIM_MAX, type Level } from '../levels.ts';
+import type { Level } from '../levels.ts';
 import type { Who } from '../who.ts';
-import { clip } from './clip.ts';
 import { type ChatVerdict, correct, correctChat, type Verdict } from './corrector.ts';
 import { anyFromWall, create } from './corrections.ts';
 import { db } from './db/index.ts';
+import { disguise } from './disguise.ts';
 import { admit, PER_ADDRESS } from './limits.ts';
-import { mask } from './mask.ts';
 import { cleanPicture } from './picture.ts';
 import { address, visitor } from './visitor.ts';
 import { whereabouts } from './whereabouts.ts';
@@ -75,16 +73,11 @@ export async function ask(
 		});
 	}
 
-	const { kind, correction, mood, otherMood } = verdict;
-	const chat: Line[] | undefined =
+	const { kind, mood, otherMood } = verdict;
+	const { chat, correction } =
 		'chat' in verdict
-			? verdict.chat
-					.map(({ mine, text }) => ({
-						mine,
-						text: clip(mask(text.trim()), CLAIM_MAX)
-					}))
-					.filter(({ text }) => text)
-			: undefined;
+			? disguise(verdict.people, verdict.chat, verdict.correction)
+			: { chat: undefined, correction: verdict.correction };
 	const claim = typed ?? chat?.at(-1)?.text;
 	if (kind === 'unreadable' || (kind === 'joke' && !claim))
 		return fail(422, {

@@ -12,7 +12,7 @@ import {
 	Quality
 } from 'mediabunny';
 import { art, artUrl, type ArtId, type Piece } from './art.ts';
-import type { Line } from './chat.ts';
+import { type Line, nameAbove } from './chat.ts';
 import { countWords, unbreakable } from './breaks.ts';
 import { wallOf, type Expert } from './experts.ts';
 import { wordDelay } from './timing.ts';
@@ -163,21 +163,35 @@ async function stage(
 	const sans = `500 $ ${css.getPropertyValue('--sans')}`;
 	// Only fonts the page has used are there already, and only for the letters it used.
 	await Promise.all([
-		document.fonts.load(serif.replace('$', '60px'), correction),
+		document.fonts.load(
+			serif.replace('$', '60px'),
+			correction + chat.map(({ name = '' }) => name).join('')
+		),
 		document.fonts.load(sans.replace('$', '60px'), chat.map(({ text }) => text).join(''))
 	]);
 
 	const piece: Piece = art[id];
 	const glasses = piece.eyes;
 
-	let bubbles!: (Block & { mine: boolean })[], joke!: Block, height!: number, frame!: number;
+	/** A name is a little smaller than what they say. */
+	const nameFont = (size: number) => serif.replace('$', `${size * 0.8}px`);
+	let bubbles!: (Block & { mine: boolean; name?: string; above: number })[],
+		joke!: Block,
+		height!: number,
+		frame!: number;
 	function lay(lines: Line[], size: number, side: number) {
 		frame = side;
-		bubbles = lines.map(({ mine, text }, index) => ({
-			mine,
+		bubbles = lines.map(({ mine, text }, index) => {
 			// What led up to it is smaller.
-			...wrap(ctx, text, sans, Math.min(56, size) * (index < lines.length - 1 ? 0.8 : 1), 800)
-		}));
+			const letters = Math.min(56, size) * (index < lines.length - 1 ? 0.8 : 1);
+			const block = wrap(ctx, text, sans, letters, 800);
+			const name = nameAbove(lines, index);
+			if (!name) return { ...block, mine, above: 0 };
+			ctx.font = nameFont(letters);
+			const width = Math.max(block.width, ctx.measureText(name).width);
+			const above = letters * LINE;
+			return { ...block, mine, name, above, width, height: block.height + above };
+		});
 		joke = wrap(ctx, correction, serif, size, 820);
 		const said = bubbles.reduce((sum, bubble) => sum + bubble.height + BUBBLE + BETWEEN, -BETWEEN);
 		height = ADDRESS + said + ABOVE_FRAME + frame + BELOW_FRAME + joke.height + LABEL;
@@ -229,10 +243,18 @@ async function stage(
 				ctx.fillStyle = `color-mix(in srgb, ${wallOf(expert)} 20%, transparent)`;
 				ctx.fill();
 			}
+			if (said.name) {
+				ctx.fillStyle = wallOf(expert);
+				ctx.font = nameFont(said.size);
+				ctx.textAlign = 'left';
+				ctx.fillText(said.name, x + 40, y + BUBBLE / 2 + said.above / 2);
+				ctx.textAlign = 'center';
+			}
 			ctx.fillStyle = INK;
 			ctx.font = sans.replace('$', `${said.size}px`);
+			const from = y + BUBBLE / 2 + said.above;
 			said.lines.forEach((line, row) =>
-				ctx.fillText(line, x + width / 2, y + BUBBLE / 2 + (row + 0.5) * said.size * LINE)
+				ctx.fillText(line, x + width / 2, from + (row + 0.5) * said.size * LINE)
 			);
 			y += tall + (index < bubbles.length - 1 ? BETWEEN : ABOVE_FRAME);
 		});

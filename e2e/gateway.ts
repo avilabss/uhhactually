@@ -25,14 +25,14 @@ createServer((request, response) => {
 		}
 		// A picture is always this chat.
 		const chat = prompt.includes('image/jpeg') && [
-			{ mine: true, text: 'Where are you? The film starts at 8' },
-			{ mine: false, text: 'Leaving now' },
-			{ mine: true, text: 'You told ███ that at 7' },
-			{ mine: false, text: 'I’m five minutes away' }
+			{ mine: true, person: 0, text: 'Where are you all? The film starts at 8' },
+			{ mine: false, person: 1, text: 'Mike is leaving now' },
+			{ mine: false, person: 1, text: 'Call {2} on ███' },
+			{ mine: false, person: 2, text: 'I’m five minutes away' }
 		];
 		const { kind, correction } = answers.find(({ when }) => prompt.includes(when))!;
 		const text = JSON.stringify({
-			...(chat && { chat }),
+			...(chat && { people: [{ person: 1, names: ['Mike'] }], chat }),
 			kind,
 			expert: 'The Physicist',
 			correction,

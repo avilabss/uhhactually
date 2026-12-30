@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Line } from '#lib/chat.ts';
+	import { type Line, nameAbove } from '#lib/chat.ts';
 
 	// What the AI blacked out, on its own at the odd places.
 	const parts = (text: string) => text.split(/(█+)/);
@@ -9,18 +9,29 @@
 </script>
 
 {#each lines as { mine, text }, index (index)}
+	{const name = $derived(nameAbove(lines, index))}
 	<span class={['bubble', { mine, small, before: index < lines.length - 1 }]}>
-		{#each parts(text) as part, at (at)}{#if at % 2}<span
-					class="hidden"
-					role="img"
-					aria-label="(hidden)"
-				></span>{:else}{part}{/if}{/each}
+		{#if name}<span class="name">{name}</span>{/if}
+		<span class="text">
+			{#each parts(text) as part, at (at)}{#if at % 2}<span
+						class="hidden"
+						role="img"
+						aria-label="(hidden)"
+					></span>{:else}{part}{/if}{/each}
+		</span>
 	</span>
 {/each}
 
 <style>
-	.bubble {
+	.bubble,
+	.name,
+	.text {
 		display: block;
+	}
+
+	.name {
+		color: var(--wall);
+		font: 900 0.85em/1.3 var(--serif);
 	}
 
 	/* Drawn, because few fonts have a black bar and those that do don't agree on its size. */
@@ -51,12 +62,15 @@
 	}
 
 	/* In a list, one long message shouldn't push the joke off the screen. */
-	.small.before {
+	.small.before .text {
 		display: -webkit-box;
 		overflow: hidden;
-		font-size: 0.95rem;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
+	}
+
+	.small.before {
+		font-size: 0.95rem;
 	}
 </style>

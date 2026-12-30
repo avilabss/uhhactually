@@ -85,7 +85,14 @@ test('a screenshot of a chat', async ({ page }) => {
 	const bubbles = page.locator('.chat .bubble');
 	await expect(bubbles).toHaveCount(4);
 	await expect(bubbles.nth(2).getByLabel('(hidden)')).toBeVisible();
-	await expect(bubbles.last()).toHaveText('I’m five minutes away');
+	// Two people on the left, so everyone has a name, and it's the one the others call them.
+	const names = page.locator('.chat .name');
+	await expect(names).toHaveCount(2);
+	const [first, last] = await names.allInnerTexts();
+	expect(first).not.toBe(last);
+	await expect(bubbles.nth(1)).toContainText(`${first} is leaving`);
+	await expect(bubbles.nth(2)).toContainText(`Call ${last} on`);
+	await expect(bubbles.last()).toContainText('I’m five minutes away');
 	await page.getByRole('button', { name: 'Put it on the home page' }).click();
 	await expect(page.getByRole('button', { name: 'Take it off the home page' })).toBeVisible();
 	const card = await page.locator('meta[property="og:image"]').getAttribute('content');
