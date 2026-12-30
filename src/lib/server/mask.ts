@@ -11,7 +11,7 @@ const PRIVATE = [
 ];
 const ANY = new RegExp(PRIVATE.map(({ source }) => source).join('|'), 'giu');
 
-/** Blacks out what the AI should have, but may have missed. Names it can't know. */
+/** Blacks out what the AI should have, but may have missed. Names this can't know. */
 export const mask = (text: string) =>
 	// Two bars in a row were one name.
 	text.replace(ANY, '███').replace(/█+( █+)+/g, '███');

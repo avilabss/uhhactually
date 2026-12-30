@@ -2,7 +2,7 @@ import { AI_GATEWAY_API_KEY, AI_GATEWAY_BASE_URL } from '$app/env/private';
 import { createGateway, generateText, Output } from 'ai';
 import { z } from 'zod';
 import { moods } from '../art.ts';
-import { CHAT_LINES, type Line } from '../chat.ts';
+import { CHAT_LINES } from '../chat.ts';
 import { expertNames, type Rare } from '../experts.ts';
 import type { Level } from '../levels.ts';
 import type { Who } from '../who.ts';
@@ -19,9 +19,13 @@ const verdict = z.object({
 	otherMood: z.enum(moods)
 });
 
-/** The chat comes first, because it's written first: the joke is about what was read. */
+/**
+ * In the order it's written: who is who, then what they said, and then the joke about that. `people`
+ * has their real names, and only `disguise` may see those.
+ */
 const chatVerdict = z.object({
-	chat: z.array(z.object({ mine: z.boolean(), text: z.string() })),
+	people: z.array(z.object({ person: z.number(), names: z.array(z.string()) })),
+	chat: z.array(z.object({ mine: z.boolean(), person: z.number(), text: z.string() })),
 	...verdict.shape,
 	kind: z.enum(['joke', 'sincere', 'refused', 'unreadable'])
 });
@@ -70,10 +74,13 @@ const chatInstructions = `This time there is no "claim" in the input. There's a 
 
 Read the whole chat before you look for a line. When any message in it, by anyone, shows real grief, fear, illness or distress, kind is "sincere" and chat is empty, however funny another line is. The same goes for "refused" and what it's for. Being dramatic about something small is neither.
 
+people lists everyone who writes in the chat or is talked about in it. person is 0 for the one who took the screenshot, and a number from 1 up for each of the others. names has everything they're called anywhere in the picture, every spelling and short form by itself: their name above a message, "Mike", "mikey", "@mike_92", "Mom". Words like "You", "bro" and "guys" are not names.
+
 chat holds the messages that lead up to that line, in order, and ends with that line. At most ${CHAT_LINES}, and fewer when the joke doesn't need them. The last one is the claim; use the others to make the joke fit what was going on.
 - mine is true for messages by the one who took the screenshot: on the right, and usually in colour. When everyone is on the left, as in a post, it's false for all.
+- person is their number in people. In a group the name is above the message; one without a name is by whoever wrote the one above it.
 - Copy the words exactly, with their mistakes and emoji. Shorten a long message to the part that matters, with "…". Leave out times, ticks, reactions, dates and buttons. Never add a message that isn't there.
-- Nobody in the chat agreed to be on a website. In place of every name, username, phone number, address, email address and link, write ███. That goes for first names, nicknames and names in lower case inside a message too: “ask lena lol” becomes “ask ███ lol”. Never use them in the correction either, and never describe a profile picture or a photo of a person. What you've masked is no reason for "refused".
+- Nobody in the chat agreed to be on a website. In place of anything from names, write the person's number in braces: when Lena is person 2, “ask lena lol” becomes “ask {2} lol”. In place of a phone number, address, email address or link, write ███. Look for both in every message, also in lower case. Never use any of them in the correction, not even the numbers, and never describe a profile picture or a photo of a person. What you've masked is no reason for "refused".
 
 Set kind to "unreadable" when the picture has no message, post or comment you can read.
 
@@ -136,5 +143,5 @@ export async function correctChat(question: Question, picture: Uint8Array): Prom
 		maxOutputTokens: 1800,
 		abortSignal: patience()
 	});
-	return { ...output, chat: output.chat.slice(-CHAT_LINES) satisfies Line[] };
+	return { ...output, chat: output.chat.slice(-CHAT_LINES) };
 }

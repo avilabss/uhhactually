@@ -5,6 +5,7 @@ import alegreyaSansExt from '@fontsource/alegreya-sans/files/alegreya-sans-latin
 import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@vercel/og';
 import sharp from 'sharp';
+import type { Line } from '#lib/chat.ts';
 import { wallOf } from '#lib/experts.ts';
 import { clip } from '#lib/server/clip.ts';
 import { find } from '#lib/server/corrections.ts';
@@ -37,6 +38,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	const claim = blank(correction.claim);
 	// What it answers to, if there's room for that.
 	const before = claim.length > SHORT ? undefined : chat?.at(-2);
+	const by = (line?: Line) => (line?.name ? `${line.name}: ` : '');
 
 	const png = new ImageResponse(
 		box(
@@ -80,7 +82,7 @@ export const GET: RequestHandler = async ({ params }) => {
 											marginBottom: 20,
 											opacity: 0.8
 										},
-										clip(blank(before.text), SHORT)
+										by(before) + clip(blank(before.text), SHORT)
 									)
 								]
 							: []),
@@ -90,7 +92,7 @@ export const GET: RequestHandler = async ({ params }) => {
 								fontSize: claim.length > SHORT ? 38 : 50,
 								lineHeight: 1.2
 							},
-							`“${claim}”`
+							`${by(chat?.at(-1))}“${claim}”`
 						),
 						box(
 							{ fontFamily: 'Alegreya', fontSize: 92, letterSpacing: -2, marginTop: 28 },
