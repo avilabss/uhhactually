@@ -139,7 +139,7 @@ export async function correctChat(question: Question, picture: Uint8Array): Prom
 			}
 		],
 		output: Output.object({ schema: chatVerdict }),
-		// A claim's 1,000, and 800 for five long messages. Our tests took 370 at most.
+		// A claim's 1,000, and 800 for the names and five long messages. Our tests took 340 at most.
 		maxOutputTokens: 1800,
 		abortSignal: patience()
 	});
