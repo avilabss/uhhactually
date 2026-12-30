@@ -5,7 +5,7 @@
 	import Ask from '#lib/components/Ask.svelte';
 	import Room from '#lib/components/Room.svelte';
 	import Wall from '#lib/components/Wall.svelte';
-	import { type Level, levels } from '#lib/levels.ts';
+	import { EXAMPLE, type Level, levels } from '#lib/levels.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -29,6 +29,7 @@
 
 <Room wall={levels[level].wall}>
 	<div class="hero">
+		<p class="bubble">{EXAMPLE}</p>
 		<div class="art">
 			<!-- All three are there from the start, so that changing between them never waits. -->
 			{#each Object.entries(levels) as [name, { art }] (name)}
@@ -37,7 +38,12 @@
 				</div>
 			{/each}
 		</div>
-		<div>
+		<div class="says">
+			{#each Object.entries(levels) as [name, { says }] (name)}
+				<p class={{ shown: name === level }}>{says}</p>
+			{/each}
+		</div>
+		<div class="ask">
 			{#if form?.aside}
 				<p class="aside" role="status">{form.aside}</p>
 			{/if}
@@ -51,28 +57,70 @@
 </Room>
 
 <style>
+	/* The example looks like the entries of the list below. On a phone the picture stays small, so that
+	   the box is on the first screen of most. */
 	.hero {
 		display: grid;
-		gap: 1.2rem;
+		grid-template:
+			'art bubble' auto
+			'art says' 1fr
+			'ask ask' auto / 9rem 1fr;
+		gap: 0.6rem 1rem;
 		padding-bottom: 0.8rem;
+	}
+
+	.bubble {
+		grid-area: bubble;
+		padding: 0.4rem 0.75rem;
+		font-size: 1.1rem;
 	}
 
 	.art {
 		--art-ratio: 1;
+		grid-area: art;
+		align-self: start;
+	}
+
+	.art,
+	.says {
 		display: grid;
-		width: min(62%, 15rem);
-		margin: 0 auto;
+	}
+
+	.art > div,
+	.says > p {
+		grid-area: 1 / 1;
+		visibility: hidden;
 	}
 
 	.art > div {
-		grid-area: 1 / 1;
-		visibility: hidden;
 		transform-origin: 50% -3rem;
 	}
 
 	.art > .shown {
 		visibility: visible;
 		animation: swing 1.4s ease-out;
+	}
+
+	.says {
+		grid-area: says;
+		font: 700 1.2rem/1.25 var(--sans);
+	}
+
+	/* Once the picture has mostly swung out, as on the page of a correction. */
+	.says > .shown {
+		visibility: visible;
+		animation: say 0.3s 0.5s ease-out backwards;
+	}
+
+	@keyframes say {
+		from {
+			opacity: 0;
+		}
+	}
+
+	.ask {
+		grid-area: ask;
+		margin-top: 0.4rem;
 	}
 
 	.hero :global(h1) {
@@ -89,15 +137,16 @@
 
 	@media (min-width: 44rem) {
 		.hero {
-			grid-template-columns: 17rem 1fr;
-			gap: 2.6rem;
-			align-items: center;
+			grid-template:
+				'bubble ask' auto
+				'art ask' auto
+				'says ask' 1fr / 17rem 1fr;
+			gap: 0.9rem 2.6rem;
 			padding-bottom: 1.5rem;
 		}
 
-		.art {
-			--art-ratio: initial;
-			width: 100%;
+		.ask {
+			margin-top: 0;
 		}
 
 		.hero :global(h1) {
