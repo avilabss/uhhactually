@@ -7,6 +7,28 @@ async function say(page: Page, claim: string) {
 	await page.getByRole('button', { name: 'Uhh, actually…' }).click();
 }
 
+/** It draws and encodes 30 frames for each second, without a graphics card to help. In milliseconds. */
+const FILMING = 120_000;
+
+async function makeStory(page: Page, length: string) {
+	await page.getByRole('button', { name: 'Make it a story' }).click();
+	await page.getByRole('button', { name: length }).click();
+}
+
+async function expectStory(page: Page, seconds: number) {
+	const story = page.getByLabel('The video');
+	await expect(story).toBeVisible({ timeout: FILMING / 2 });
+	await expect
+		.poll(() =>
+			story.evaluate((video: HTMLVideoElement) => [
+				video.videoWidth,
+				video.videoHeight,
+				Math.round(video.duration)
+			])
+		)
+		.toEqual([1080, 1920, seconds]);
+}
+
 test('correct a friend, who passes it on', async ({ page, browser }) => {
 	await say(page, 'I’m five minutes away');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -52,17 +74,57 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 });
 
 test('a correction becomes a story', async ({ page }) => {
+	test.setTimeout(FILMING);
 	await say(page, 'I’m five minutes away');
-	await page.getByRole('button', { name: 'Make it a story' }).click();
-	const story = page.getByLabel('The video');
-	// It draws and encodes about 200 frames, without a graphics card to help.
-	await expect(story).toBeVisible({ timeout: 30_000 });
-	await expect
-		.poll(() => story.evaluate((video: HTMLVideoElement) => [video.videoWidth, video.videoHeight]))
-		.toEqual([1080, 1920]);
+	await makeStory(page, '15 seconds');
+	await expectStory(page, 15);
 	const saving = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'Save the video' }).click();
 	expect((await saving).suggestedFilename()).toBe('uhhactually.mp4');
+
+	await page.getByRole('button', { name: 'Change how long it plays' }).click();
+	await page.getByRole('button', { name: '30 seconds' }).click();
+	await expectStory(page, 30);
+});
+
+test('a browser that can’t make videos, like Firefox on Android, makes one anyway', async ({
+	page
+}) => {
+	test.setTimeout(FILMING);
+	await page.addInitScript(() => {
+		Reflect.deleteProperty(window, 'VideoEncoder');
+		if (location.pathname !== '/WKbsDE5kGZ') Reflect.deleteProperty(window, 'VideoDecoder');
+		// It has one, which fails.
+		else
+			VideoDecoder.prototype.decode = () => {
+				throw new Error('Not today');
+			};
+	});
+	// A painting, and two clips.
+	for (const path of ['/oDiPCFdcER', '/WKbsDE5kGZ', '/FmdD5nHQrr']) {
+		await page.goto(path);
+		await makeStory(page, '15 seconds');
+		await expectStory(page, 15);
+	}
+	// The clip moves. Two moments after the joke, when nothing else does, in a square inside the
+	// picture frame.
+	const moved = await page.getByLabel('The video').evaluate(async (video: HTMLVideoElement) => {
+		video.pause();
+		const ctx = document.createElement('canvas').getContext('2d')!;
+		const pictures = [];
+		for (const time of [10, 12]) {
+			await new Promise((resolve) => {
+				video.addEventListener('seeked', resolve, { once: true });
+				video.currentTime = time;
+			});
+			ctx.drawImage(video, 390, 600, 300, 300, 0, 0, 100, 100);
+			pictures.push(ctx.getImageData(0, 0, 100, 100).data);
+		}
+		const [one, other] = pictures;
+		return one.reduce((sum, value, index) => sum + Math.abs(value - other[index]), 0) / one.length;
+	});
+	// From 0 for the same picture to 255; these two are at 4.
+	expect(moved).toBeGreaterThan(1);
 });
 
 test('a screenshot of a chat', async ({ page }) => {
@@ -144,14 +206,15 @@ test('only the screenshot picked last can be sent', async ({ page }) => {
 	expect(await width()).toBe(1200);
 });
 
-test('a browser that fails at making a video makes a picture', async ({ page }) => {
+test('a browser where all of that fails makes a picture', async ({ page }) => {
 	await page.addInitScript(() => {
 		VideoEncoder.prototype.encode = () => {
 			throw new Error('Not today');
 		};
+		Reflect.deleteProperty(window, 'WebAssembly');
 	});
 	await say(page, 'I’m five minutes away');
-	await page.getByRole('button', { name: 'Make it a story' }).click();
+	await makeStory(page, '15 seconds');
 	await expect(page.getByRole('link', { name: 'Save the picture' })).toBeVisible();
 });
 

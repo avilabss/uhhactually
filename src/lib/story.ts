@@ -11,11 +11,12 @@ import {
 	Output,
 	Quality
 } from 'mediabunny';
+import workerUrl from 'h264-mp4-encoder/worker?url';
 import { art, artUrl, type ArtId, type Piece } from './art.ts';
 import { type Line, nameAbove } from './chat.ts';
-import { countWords, unbreakable } from './breaks.ts';
+import { unbreakable } from './breaks.ts';
 import { wallOf, type Expert } from './experts.ts';
-import { wordDelay } from './timing.ts';
+import { storyTimes, wordDelay } from './timing.ts';
 
 /** `chat` ends with the claim. */
 export type Told = {
@@ -30,6 +31,11 @@ export type Told = {
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const FPS = 30;
+/**
+ * Of the clips, which scripts/add-clip.sh makes. The four that go one way have up to 12.5, or 10.4: now
+ * and then a picture is left out or stays, which doesn't show in old film.
+ */
+const CLIP_FPS = 12;
 /** The apps put their own buttons and names above and below this. By eye, with room to spare. */
 const TOP = 250;
 const BOTTOM = HEIGHT - 340;
@@ -55,9 +61,8 @@ const LABEL = 120;
 const NAIL = 120;
 /** Of the letter size, from one line to the next. */
 const LINE = 1.14;
-const QUALITY = new Quality('high');
-/** People read about four words a second; the claim first, then the joke. */
-const READING = 0.25;
+/** Constant, or a Galaxy S22 Ultra takes no notice of the quality, and a minute comes to 61 MB instead of 24. */
+const ENCODING = { quality: new Quality('medium'), bitrateMode: 'constant' } as const;
 
 type Progress = (part: number) => void;
 type Stage = Awaited<ReturnType<typeof stage>>;
@@ -150,9 +155,9 @@ const SIZES_WITH_CHAT = [
 ];
 
 /**
- * Works out where everything goes, and returns how long it takes in seconds and what draws one
- * moment of it. `draw` can go to any moment, on a canvas of any size with the story's shape; `ratio`
- * is the picture's height for its width.
+ * Works out where everything goes, and returns what draws one moment of it, and after how many seconds
+ * all has been said. `ctx` is only for measuring. `draw` can go to any moment, on a canvas of any size with
+ * the story's shape; `ratio` is the picture's height for its width.
  */
 async function stage(
 	ctx: CanvasRenderingContext2D,
@@ -204,15 +209,17 @@ async function stage(
 
 	const top = TOP + Math.max(0, (BOTTOM - TOP - height) / 2);
 
-	// What was said gets its reading time, but nobody waits more than about four seconds for the joke,
-	// or seven after a chat.
-	const words = bubbles.reduce((sum, { lines }) => sum + countWords(lines.join(' ')), 0);
-	const jokeAt = 0.9 + Math.min(bubbles.length > 1 ? 6 : 3, words * READING);
-	const spoken = jokeAt + wordDelay(correction.split(' ').length);
-	// A second more than reading takes, before it starts over.
-	const duration = Math.ceil(spoken + countWords(correction) * READING + 1);
+	const { jokeAt, spoken } = storyTimes(
+		bubbles.map(({ lines }) => lines.join(' ')),
+		correction
+	);
 
-	function draw(time: number, picture: CanvasImageSource, ratio: number) {
+	function draw(
+		ctx: CanvasRenderingContext2D,
+		time: number,
+		picture: CanvasImageSource,
+		ratio: number
+	) {
 		const scale = ctx.canvas.width / WIDTH;
 		ctx.setTransform(scale, 0, 0, scale, 0, 0);
 		ctx.globalAlpha = 1;
@@ -339,67 +346,208 @@ async function stage(
 		ctx.fillText(expert, WIDTH / 2, y + label.height - 45);
 	}
 
-	return { duration, draw };
+	// From here on only the clip moves: the glasses are down, and the frame hangs still to the eye.
+	return { settled: Math.max(3, spoken + 0.5), draw };
 }
 
-/** `clip` is what moves in the frame; a painting has none. Undefined when the film came out empty. */
-async function film(
-	canvas: HTMLCanvasElement,
-	{ duration, draw }: Stage,
-	id: ArtId,
-	clip: Blob | undefined,
-	progress: Progress,
+/** Those with the same `number` look the same. */
+type Shot = { picture: CanvasImageSource; ratio: number; number: number };
+
+/** The clip, over and over. */
+async function* decoded(clip: Blob, frames: number): AsyncGenerator<Shot> {
+	using input = new Input({ formats: [MP4], source: new BlobSource(clip) });
+	const track = (await input.getPrimaryVideoTrack())!;
+	const length = await track.computeDuration();
+	// Three: the one being drawn, and room for the decoder to work ahead.
+	const sink = new CanvasSink(track, { poolSize: 3 });
+	const times = Array.from({ length: frames }, (_, frame) => (frame / FPS) % length);
+	for await (const shot of sink.canvasesAtTimestamps(times))
+		yield { picture: shot!.canvas, ratio: 1, number: shot!.timestamp };
+}
+
+/**
+ * The same for a browser that only decodes films in a video element. Firefox on Android draws nothing
+ * when a 2D canvas or an ImageBitmap gets one of those, but WebGL can read it.
+ */
+async function* played(
+	clip: Blob,
+	oneWay: boolean,
+	frames: number,
 	signal: AbortSignal
-) {
+): AsyncGenerator<Shot> {
+	const video = document.createElement('video');
+	const url = URL.createObjectURL(clip);
+	const next = (event: string) =>
+		new Promise<void>((resolve, reject) => {
+			signal.throwIfAborted();
+			const over = new AbortController();
+			const listen = (target: EventTarget, name: string, then: () => void) =>
+				target.addEventListener(name, () => (over.abort(), then()), { signal: over.signal });
+			listen(video, event, resolve);
+			listen(video, 'error', () => reject(video.error));
+			listen(signal, 'abort', () => reject(signal.reason));
+		});
+	const gl = document.createElement('canvas').getContext('webgl');
+	if (!gl) throw new Error('No WebGL');
+	const texture = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+
+	async function find(gl: WebGLRenderingContext, number: number) {
+		const there = next('seeked');
+		video.currentTime = (number + 0.5) / CLIP_FPS;
+		await there;
+		const { videoWidth: width, videoHeight: height } = video;
+		const shot = new ImageData(width, height);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+		const pixels = new Uint8Array(shot.data.buffer);
+		gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+		// It doesn't throw, and the picture frame would stay empty.
+		const wrong = gl.getError();
+		if (wrong) throw new Error(`WebGL: ${wrong}`);
+		return createImageBitmap(shot);
+	}
+
+	// Finding one takes up to a fifth of a second, more towards the end, so only once each. They're
+	// 1.3 MB, and no clip has more than 75, not counting those that go backwards.
+	const shots: ImageBitmap[] = [];
+	try {
+		video.muted = true;
+		video.preload = 'auto';
+		video.src = url;
+		await next('loadeddata');
+		const last = Math.round(video.duration * CLIP_FPS) - 1;
+		for (let frame = 0; frame < frames; frame++) {
+			const at = Math.min(last, Math.floor(((frame / FPS) % video.duration) * CLIP_FPS));
+			const number = oneWay ? at : Math.min(at, last - at);
+			shots[number] ??= await find(gl, number);
+			yield { picture: shots[number], ratio: 1, number };
+		}
+	} finally {
+		for (const shot of shots) shot?.close();
+		video.removeAttribute('src');
+		URL.revokeObjectURL(url);
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+	}
+}
+
+/** A painting stays as it is. */
+async function* still(id: ArtId, frames: number): AsyncGenerator<Shot> {
+	const picture = await loadImage(artUrl(id, '.webp'));
+	for (let frame = 0; frame < frames; frame++)
+		yield { picture, ratio: picture.height / picture.width, number: 0 };
+}
+
+type Camera = {
+	/** Films what's on the canvas now. */
+	shoot: (frame: number) => Promise<unknown>;
+	/** The film. Undefined when it came out empty. */
+	develop: () => Promise<BlobPart | undefined>;
+	/** Afterwards, also when it went wrong. */
+	putAway: () => unknown;
+};
+
+/** The browser's own encoder. */
+async function browserCamera(canvas: HTMLCanvasElement): Promise<Camera> {
 	const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
 	let packets = 0;
 	const source = new CanvasSource(canvas, {
 		codec: 'avc',
-		quality: QUALITY,
-		onEncodedPacket: () => packets++
+		...ENCODING,
+		onEncodedPacket: (_, meta) => {
+			packets++;
+			// Safari 27 makes a film with limited range and says that it's full, which turns white to grey.
+			// The film itself doesn't tell which it is, so this goes by who made the browser's engine.
+			// Mediabunny writes `meta` into the file after this. It doesn't promise that: check on an iPhone
+			// after an update that the file still says `tv` in ffprobe.
+			const colours = meta?.decoderConfig?.colorSpace;
+			if (colours?.fullRange && navigator.vendor.startsWith('Apple'))
+				meta!.decoderConfig!.colorSpace = { ...colours, fullRange: false };
+		}
 	});
 	output.addVideoTrack(source, { frameRate: FPS });
-
-	const frames = duration * FPS;
-	async function add(frame: number, picture: CanvasImageSource, ratio: number) {
-		signal.throwIfAborted();
-		draw(frame / FPS, picture, ratio);
-		await source.add(frame / FPS, 1 / FPS);
-		progress((frame + 1) / frames);
-	}
-
-	try {
-		await output.start();
-		if (clip) {
-			using input = new Input({ formats: [MP4], source: new BlobSource(clip) });
-			const track = (await input.getPrimaryVideoTrack())!;
-			const length = await track.computeDuration();
-			// Three: the one being drawn, and room for the decoder to work ahead.
-			const sink = new CanvasSink(track, { poolSize: 3 });
-			const times = Array.from({ length: frames }, (_, frame) => (frame / FPS) % length);
-			let frame = 0;
-			for await (const shot of sink.canvasesAtTimestamps(times))
-				await add(frame++, shot!.canvas, 1);
-		} else {
-			const image = await loadImage(artUrl(id, '.webp'));
-			for (let frame = 0; frame < frames; frame++)
-				await add(frame, image, image.height / image.width);
-		}
-		await output.finalize();
-	} catch (cause) {
+	await output.start();
+	return {
+		shoot: (frame) => source.add(frame / FPS, 1 / FPS),
+		async develop() {
+			await output.finalize();
+			return packets ? output.target.buffer! : undefined;
+		},
 		// Phones have only a few encoders, and the next try needs one.
-		await output.cancel();
-		throw cause;
+		putAway: () => output.state !== 'finalized' && output.cancel()
+	};
+}
+
+/** An encoder of our own, for browsers without one: slower, and another 100 kB to load. */
+async function softwareCamera(canvas: HTMLCanvasElement): Promise<Camera> {
+	const { createH264MP4WorkerEncoder } = await import('h264-mp4-encoder/slim');
+	const encoder = await createH264MP4WorkerEncoder({
+		width: canvas.width,
+		height: canvas.height,
+		frameRate: FPS,
+		// Both by eye. Drawing takes longer than this, so a higher speed gains nothing.
+		speed: 4,
+		quantizationParameter: 22,
+		// 3 MB each. It would take up to 500 MB, and no less time.
+		maxQueuedFrames: 40,
+		// Keeps it off the graphics chip, as `onPaper` does.
+		gpu: false,
+		// From the site itself, because its security policy forbids scripts from anywhere else.
+		worker: workerUrl
+	});
+	return {
+		shoot: () => encoder.addFrame(canvas),
+		develop: async () => (await encoder.finalize()) as Uint8Array<ArrayBuffer>,
+		putAway: () => encoder.delete()
+	};
+}
+
+async function film(
+	ctx: CanvasRenderingContext2D,
+	camera: Camera,
+	{ draw, settled }: Stage,
+	shots: AsyncGenerator<Shot>,
+	frames: number,
+	progress: Progress,
+	signal: AbortSignal
+) {
+	try {
+		let frame = 0;
+		let drawn: number | undefined;
+		for await (const { picture, ratio, number } of shots) {
+			signal.throwIfAborted();
+			const time = frame / FPS;
+			// Drawing takes an old phone longer than the rest, if its graphics chip can't help.
+			if (time < settled || number !== drawn) draw(ctx, time, picture, ratio);
+			drawn = number;
+			await camera.shoot(frame);
+			progress(++frame / frames);
+		}
+		return await camera.develop();
+	} finally {
+		await camera.putAway();
 	}
-	return packets ? output.target.buffer! : undefined;
 }
 
 /**
- * Draws a correction as a film for a story, on the visitor's own device. Where the browser can't
- * make films (Firefox on Android), it's a picture.
+ * A canvas that isn't drawn by the graphics chip: on a Galaxy S22 Ultra, Firefox 162 draws stripes
+ * there instead of the claim, and leaves the picture out.
+ */
+function onPaper() {
+	const canvas = document.createElement('canvas');
+	canvas.width = WIDTH;
+	canvas.height = HEIGHT;
+	return canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
+}
+
+/**
+ * Draws a correction as a film for a story, on the visitor's own device. Where even our own encoder
+ * fails, it's a picture.
  */
 export async function makeStory(
 	told: Told,
+	seconds: number,
 	progress: Progress,
 	signal: AbortSignal
 ): Promise<File> {
@@ -407,23 +555,27 @@ export async function makeStory(
 	const canvas = document.createElement('canvas');
 	const ctx = canvas.getContext('2d', { alpha: false })!;
 	const scenes = await stage(ctx, told);
+	const frames = seconds * FPS;
 	let clip: Blob | undefined;
+	if (piece.clip) {
+		// Outside the `try` below: without a connection, trying again helps and another size doesn't.
+		const response = await fetch(artUrl(told.art, '-story.mp4'), { signal });
+		if (!response.ok) throw new Error(`No clip: ${response.status}`);
+		clip = await response.blob();
+	}
+	const made = (film: BlobPart) => new File([film], 'uhhactually.mp4', { type: 'video/mp4' });
 
 	// Safari on iOS 16 says that it can make the full size, and then makes nothing. 720p works there.
 	for (const scale of [1, 2 / 3]) {
 		canvas.width = WIDTH * scale;
 		canvas.height = HEIGHT * scale;
-		const size = { width: canvas.width, height: canvas.height, quality: QUALITY };
+		const size = { width: canvas.width, height: canvas.height, ...ENCODING };
 		if (!(await canEncodeVideo('avc', size))) continue;
-		if (piece.clip && !clip) {
-			// Outside the `try`: without a connection, trying again helps and another size doesn't.
-			const response = await fetch(artUrl(told.art, '-story.mp4'), { signal });
-			if (!response.ok) throw new Error(`No clip: ${response.status}`);
-			clip = await response.blob();
-		}
 		try {
-			const made = await film(canvas, scenes, told.art, clip, progress, signal);
-			if (made) return new File([made], 'uhhactually.mp4', { type: 'video/mp4' });
+			const camera = await browserCamera(canvas);
+			const shots = clip ? decoded(clip, frames) : still(told.art, frames);
+			const result = await film(ctx, camera, scenes, shots, frames, progress, signal);
+			if (result) return made(result);
 		} catch (cause) {
 			signal.throwIfAborted();
 			// A browser can also promise a size and then fail at it. The next one may work.
@@ -431,12 +583,33 @@ export async function makeStory(
 		}
 	}
 
-	canvas.width = WIDTH;
-	canvas.height = HEIGHT;
+	// Firefox on Android has no encoder, and no decoder outside of a video element. A browser can also
+	// have one that fails.
+	const sources: (() => AsyncGenerator<Shot>)[] = [];
+	const { oneWay = false } = piece;
+	if (clip) {
+		const loop = clip;
+		if ('VideoDecoder' in window) sources.push(() => decoded(loop, frames));
+		sources.push(() => played(loop, oneWay, frames, signal));
+	} else sources.push(() => still(told.art, frames));
+	for (const shots of sources)
+		try {
+			const paper = onPaper();
+			const camera = await softwareCamera(paper.canvas);
+			return made((await film(paper, camera, scenes, shots(), frames, progress, signal))!);
+		} catch (cause) {
+			signal.throwIfAborted();
+			console.error(cause);
+		}
+
+	const paper = onPaper();
 	const image = await loadImage(artUrl(told.art, piece.clip ? '-still.webp' : '.webp'));
-	scenes.draw(scenes.duration, image, image.height / image.width);
+	scenes.draw(paper, scenes.settled, image, image.height / image.width);
 	const blob = await new Promise<Blob>((resolve, reject) =>
-		canvas.toBlob((made) => (made ? resolve(made) : reject(new Error('No picture'))), 'image/jpeg')
+		paper.canvas.toBlob(
+			(made) => (made ? resolve(made) : reject(new Error('No picture'))),
+			'image/jpeg'
+		)
 	);
 	return new File([blob], 'uhhactually.jpg', { type: blob.type });
 }

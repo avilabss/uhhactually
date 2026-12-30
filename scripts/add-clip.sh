@@ -26,6 +26,7 @@ grade='hue=s=0,normalize=smoothing=40:independence=0,eq=contrast=1.06'
 
 # Forwards and then backwards, so it never jumps. 12 frames a second is plenty for old film, and
 # 960 pixels more than any size below.
+# src/lib/story.ts counts on both.
 run -ss "$start" -t "$seconds" -i "$film" -an -filter_complex "
 	crop=$size:$size:$x:$y,scale=960:960:flags=lanczos,fps=12,$grade,split[there][b];
 	[b]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[back];
