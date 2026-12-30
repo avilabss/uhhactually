@@ -105,7 +105,7 @@ button:disabled {
 	color: #fff;
 }
 
-/* Two lines, for a button that shares its row with another. */
+/* What it does, and a smaller line about it. */
 .button.split {
 	align-content: center;
 	gap: 0.15rem;

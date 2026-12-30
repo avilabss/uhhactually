@@ -12,21 +12,16 @@
 
 	type Props = {
 		level?: Level;
-		/** On the home page the question is the title of the page. */
+		/**
+		 * On the home page the question is the title of the page, and what happens next is explained.
+		 * Elsewhere people have just read a correction.
+		 */
 		heading: 'h1' | 'h3';
 		/** What came back from the last try, when that wasn't a correction. */
 		result?: { problem?: string; favourite?: string; claim?: string; who?: Who } | null;
 	};
 	let { level = $bindable('smug'), heading, result }: Props = $props();
 
-	const examples = [
-		'We should totally hang out soon',
-		'I’m five minutes away',
-		'It works on my machine',
-		'I only had one slice',
-		'I’m not even competitive'
-	];
-	let placeholder = $state(examples[0]);
 	let who = $state<Who>(untrack(() => result?.who) ?? 'someone');
 	let box = $state<HTMLTextAreaElement>();
 	let asking = $state<{ claim?: string; picture?: string }>();
@@ -67,33 +62,6 @@
 			if (pick === picks) trouble = 'That picture won’t open. Try a screenshot.';
 		}
 	}
-
-	// Types one example after the other until there's something better in the box. In milliseconds:
-	// a letter takes about as long as on a phone, erasing is quicker, and a full line stays long
-	// enough to read twice.
-	$effect(() => {
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		let example = 0;
-		let shown = examples[0].length;
-		let step = -1;
-		let timer = setTimeout(type, 2500);
-		function type() {
-			shown += step;
-			// A space keeps the box from falling back to another placeholder height.
-			placeholder = examples[example].slice(0, shown) || ' ';
-			let wait = step < 0 ? 22 : 55;
-			if (shown === 0) {
-				step = 1;
-				example = (example + 1) % examples.length;
-				wait = 350;
-			} else if (shown === examples[example].length) {
-				step = -1;
-				wait = 2500;
-			}
-			if (!box?.value) timer = setTimeout(type, wait);
-		}
-		return () => clearTimeout(timer);
-	});
 </script>
 
 <svelte:window
@@ -143,6 +111,11 @@
 		<Choice name="who" label="Who said it?" options={people} bind:value={who} />
 		say this time?
 	</svelte:element>
+	{#if heading === 'h1'}
+		<p class="how">
+			An expert corrects it, completely missing the point. Then you send it to them.
+		</p>
+	{/if}
 	{#if picture}
 		<div class="picture">
 			<img src={picture.url} alt="Your screenshot" />
@@ -156,8 +129,8 @@
 			<textarea
 				bind:this={box}
 				name="claim"
-				aria-label="What they said"
-				{placeholder}
+				aria-label="What was said"
+				placeholder="Type what was said"
 				maxlength={CLAIM_MAX}
 				required
 				rows="2"
@@ -200,7 +173,10 @@
 	{#if result?.problem && !asking && !trouble}
 		<Problem problem={result.problem} favourite={result.favourite} />
 	{/if}
-	<button class="button" disabled={asking !== undefined}>Uhh, actually…</button>
+	<button class="button split" disabled={asking !== undefined}>
+		Uhh, actually…
+		<small>correct it</small>
+	</button>
 </form>
 
 {#if asking}<Consulting {...asking} />{/if}
@@ -213,6 +189,14 @@
 	h3.question {
 		margin-top: 0;
 		font: 900 1.6rem/1.1 var(--serif);
+	}
+
+	.how {
+		/* Closer to the question than the box is. */
+		margin: -0.5rem 0 1rem;
+		font-size: 1.15rem;
+		line-height: 1.3;
+		text-wrap: pretty;
 	}
 
 	.box {

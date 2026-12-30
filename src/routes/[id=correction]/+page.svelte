@@ -95,6 +95,10 @@
 			};
 		})}
 	>
+		<!-- Many get here from a link in a chat, without having seen the home page. -->
+		{#if !data.mine && !data.takenDown}
+			<p class="said">Someone said this. An expert couldn’t let it go.</p>
+		{/if}
 		{#if data.chat}
 			<div class="chat"><Chat lines={data.chat} /></div>
 		{:else}
@@ -207,6 +211,11 @@
 		/* As wide as a phone, or an answer ends up far from its question. */
 		max-width: 28rem;
 		gap: 0.4rem;
+	}
+
+	/* Belongs to what's below it. */
+	.said {
+		margin-bottom: -0.6rem;
 	}
 
 	.claim {
@@ -394,6 +403,7 @@
 			align-items: start;
 		}
 
+		.said,
 		.claim,
 		.chat,
 		.wide {

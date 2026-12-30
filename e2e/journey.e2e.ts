@@ -35,11 +35,13 @@ test('correct a friend, who passes it on', async ({ page, browser }) => {
 		'Uhh, actually, minutes are not a distance.'
 	);
 	await expect(page.getByRole('button', { name: 'Send the link' })).toBeVisible();
+	await expect(page.getByText('Someone said this.')).toHaveCount(0);
 	const url = page.url();
 
 	const context = await browser.newContext();
 	const friend = await context.newPage();
 	await friend.goto(url);
+	await expect(friend.getByText('Someone said this.')).toBeVisible();
 	await expect(friend.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
 	await expect(friend.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
 	await expect(friend.getByRole('button', { name: 'Send the link' })).toBeVisible();
