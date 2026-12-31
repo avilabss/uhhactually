@@ -18,5 +18,9 @@
 	});
 </script>
 
+<svelte:head>
+	<meta property="og:site_name" content="uhhactually" />
+</svelte:head>
+
 <!-- From one correction straight to another, the second joke needs its own entrance. -->
 {#key page.url.pathname}{@render children()}{/key}

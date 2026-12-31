@@ -8,7 +8,10 @@ import { db } from '#lib/server/db/index.ts';
 import { partOfWall } from '#lib/server/part-of-wall.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ url }) => ({ wall: await wall(db, partOfWall(url)) });
+export const load: PageServerLoad = async ({ url }) => {
+	const part = partOfWall(url);
+	return { wall: await wall(db, part), from: part.from };
+};
 
 const claim = z
 	.string()

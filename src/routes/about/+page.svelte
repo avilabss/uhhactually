@@ -2,17 +2,25 @@
 	import { art, artIds } from '#lib/art.ts';
 	import { expertNames, RARE_ODDS } from '#lib/experts.ts';
 	import Room from '#lib/components/Room.svelte';
+	import { SITE } from '#lib/site.ts';
 
 	// By credit, because two clips can come from one film.
 	const credits = new Map(artIds.map((id) => [art[id].credit, art[id].source]));
+	const title = 'How uhhactually works';
+	const description = 'Who the experts are, what happens to what you type, and the art.';
 </script>
 
 <svelte:head>
-	<title>How uhhactually works</title>
-	<meta
-		name="description"
-		content="Who the experts are, what happens to what you type, and the art."
-	/>
+	<title>{title}</title>
+	<meta name="description" content={description} />
+	<link rel="canonical" href="{SITE}/about" />
+	<meta property="og:title" content={title} />
+	<meta property="og:description" content={description} />
+	<meta property="og:url" content="{SITE}/about" />
+	<meta property="og:image" content="{SITE}/card.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <Room wall="#5a2a8c">

@@ -526,3 +526,14 @@ test('nothing sticks out sideways', async ({ page }) => {
 		expect(spare, path).toBe(0);
 	}
 });
+
+test('a search engine gets one address for the home page, and one for each later page', async ({
+	page
+}) => {
+	const canonical = page.locator('link[rel=canonical]');
+	await page.goto('/?top=week');
+	await expect(canonical).toHaveAttribute('href', 'https://uhhactually.com/');
+	// Any place after the beginning will do.
+	await page.goto('/?top=ever&from=8&utm_source=chat');
+	await expect(canonical).toHaveAttribute('href', 'https://uhhactually.com/?top=ever&from=8');
+});

@@ -6,6 +6,7 @@
 	import Room from '#lib/components/Room.svelte';
 	import Wall from '#lib/components/Wall.svelte';
 	import { EXAMPLE, type Level, levels } from '#lib/levels.ts';
+	import { SITE } from '#lib/site.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,9 +19,16 @@
 <svelte:head>
 	<title>uhhactually: correct your friends</title>
 	<meta name="description" content={description} />
+	<!-- However the list is sorted, its beginning is the home page: sorting leaves nothing out, so today's
+	     pages lead to every correction. The later pages keep an address of their own, because a search
+	     engine finds the corrections on them only there. -->
+	<link
+		rel="canonical"
+		href="{SITE}/{data.from ? `?top=${data.wall.span}&from=${data.from}` : ''}"
+	/>
 	<meta property="og:title" content="What did they say this time?" />
 	<meta property="og:description" content={description} />
-	<meta property="og:url" content={page.url.origin} />
+	<meta property="og:url" content="{SITE}/" />
 	<meta property="og:image" content="{page.url.origin}/card.jpg" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />

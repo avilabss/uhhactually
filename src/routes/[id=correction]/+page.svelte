@@ -16,6 +16,7 @@
 	import { formatNerds } from '#lib/nerds.ts';
 	import { seenNerds } from '#lib/seen-nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
+	import { SITE } from '#lib/site.ts';
 	import { turn } from '#lib/turn.ts';
 	import type { PageProps } from './$types';
 
@@ -55,9 +56,12 @@
 
 <svelte:head>
 	<title>“{data.claim}” Uhh, actually…</title>
+	<!-- The picture's address below stays the one this was opened at, so that a preview deployment, with a
+	     database of its own, shows its own. -->
+	<link rel="canonical" href="{SITE}/{data.id}" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content="“{data.claim}”" />
-	<meta property="og:url" content={url} />
+	<meta property="og:url" content="{SITE}/{data.id}" />
 	<meta property="og:image" content="{url}/card.jpg" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
