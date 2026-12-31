@@ -16,6 +16,7 @@
 	import { formatNerds } from '#lib/nerds.ts';
 	import { seenNerds } from '#lib/seen-nerds.ts';
 	import { reportCard } from '#lib/report-card.ts';
+	import { SITE } from '#lib/site.ts';
 	import { turn } from '#lib/turn.ts';
 	import type { PageProps } from './$types';
 
@@ -55,6 +56,7 @@
 
 <svelte:head>
 	<title>“{data.claim}” Uhh, actually…</title>
+	<link rel="canonical" href="{SITE}/{data.id}" />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content="“{data.claim}”" />
 	<meta property="og:url" content={url} />

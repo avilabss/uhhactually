@@ -2,7 +2,6 @@
 	import '../app.css';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { SITE } from '#lib/site.ts';
 
 	let { children } = $props();
 
@@ -20,8 +19,6 @@
 </script>
 
 <svelte:head>
-	<!-- Without the query: the home page answers to ?top= and ?from= too, and is one page to a search engine. -->
-	<link rel="canonical" href="{SITE}{page.url.pathname}" />
 	<meta property="og:site_name" content="uhhactually" />
 </svelte:head>
 
